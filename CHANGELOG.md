@@ -76,7 +76,8 @@ release (`v0.1.0`). Until then it all lives under _Unreleased_.
 - MIT license.
 - Continuous integration (build, `go vet`, `golangci-lint`, race-enabled tests
   with coverage).
-- Release pipeline via GoReleaser (cross-platform binaries on tag push).
+- Release pipeline via GoReleaser (macOS and Linux binaries on tag push).
+  Windows is not supported.
 - Dependabot for Go modules and GitHub Actions.
 - Contributor, security, and code-of-conduct documentation.
 

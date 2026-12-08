@@ -11,7 +11,7 @@ import (
 
 func TestSpliceInsertOrReplace(t *testing.T) {
 	note := string(readFixture(t, "2026-W45.md"))
-	chicago := mustLocation(t, "America/Chicago")
+	chicago := mustChicago(t)
 	monday := time.Date(2026, 11, 2, 18, 0, 0, 0, chicago)
 	tuesday := monday.AddDate(0, 0, 1)
 

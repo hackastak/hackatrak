@@ -24,7 +24,7 @@ func TestPhase7HandPlacedSpoolRoundTrip(t *testing.T) {
 	if err := os.MkdirAll(writerRoot, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before := readNote(t, notePath)
 
 	now := time.Now()

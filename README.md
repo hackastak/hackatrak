@@ -46,6 +46,9 @@ SQLite database — no accounts, no servers, nothing leaves your machine.
 
 ## Install
 
+**Platforms:** macOS (primary; scheduled runs use launchd) and Linux.
+Windows is not supported.
+
 ### From source
 
 ```sh

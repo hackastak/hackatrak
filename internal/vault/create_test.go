@@ -13,7 +13,7 @@ func TestEnsureWeekNoteCreatesFromTemplate(t *testing.T) {
 	vaultPath := t.TempDir()
 	installTemplate(t, vaultPath, readFixture(t, "Weekly_note.md"))
 
-	day := time.Date(2026, 1, 7, 16, 45, 0, 0, mustLocation(t, "America/Chicago"))
+	day := time.Date(2026, 1, 7, 16, 45, 0, 0, mustChicago(t))
 	path, err := EnsureWeekNote(vaultPath, day)
 	if err != nil {
 		t.Fatal(err)

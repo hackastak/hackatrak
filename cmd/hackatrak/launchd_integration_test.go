@@ -38,7 +38,7 @@ func TestPhase8(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyWeeklyTemplate(t, vaultPath)
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 	gitCmd(t, repo, "init", "-b", "main")
 	gitCommitAt(t, repo, time.Now().Add(-time.Minute), "me@example.com", "Me", "launchd scheduled sync")
 

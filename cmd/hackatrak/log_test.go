@@ -17,9 +17,9 @@ func TestLogSplicesManualBullet(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyWeeklyTemplate(t, vaultPath)
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before := readNote(t, notePath)
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "log", "staksmith: paired the manual escape hatch")
 	if err != nil {
@@ -74,9 +74,9 @@ func TestLogRejectsUnknownProjectAndSpooler(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyWeeklyTemplate(t, vaultPath)
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before := readNote(t, notePath)
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "log", "missing: did X")
 	if err == nil {

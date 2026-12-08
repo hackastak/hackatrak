@@ -22,7 +22,7 @@ func TestSyncSpoolerWritesSpoolAndLeavesNote(t *testing.T) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before, err := os.ReadFile(notePath)
 	if err != nil {
 		t.Fatal(err)
@@ -145,14 +145,14 @@ func testSyncWriterMergesSpoolDay(t *testing.T, spoolDay time.Time) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before, err := os.ReadFile(notePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	gitCmd(t, repo, "init", "-b", "main")
 	gitCommitAt(t, repo, commitOnToday(-time.Minute), "me@example.com", "Me", "personal line")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	now := time.Now()
 	year, week := now.ISOWeek()
