@@ -50,6 +50,9 @@ jobs:
         run: go build ./...
 
       - name: Test (race + coverage)
+        # bash on every OS: PowerShell splits -coverprofile=coverage.out at the
+        # dot and go test then looks for a package named ".out".
+        shell: bash
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
       - name: Upload coverage artifact
