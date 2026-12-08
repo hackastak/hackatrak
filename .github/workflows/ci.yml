@@ -73,6 +73,8 @@ jobs:
           cache: true
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        # golangci-lint v2 needs action v7+. Pin the linter to the Makefile's
+        # GOLANGCI_VERSION; "latest" on v6 resolved to a v1 build made with go1.24.
+        uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          version: v2.15.0

@@ -9,6 +9,7 @@ LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 # Local tool install location (kept out of the module, see .gitignore).
 TOOLBIN := $(CURDIR)/bin
 GOLANGCI := $(TOOLBIN)/golangci-lint
+# Keep in sync with the golangci-lint `version:` in .github/workflows/ci.yml.
 GOLANGCI_VERSION ?= v2.15.0
 
 build: ## Build the binary to ./hackatrak
@@ -36,7 +37,9 @@ fmt-check: ## Fail if any Go code is not gofmt'd
 $(GOLANGCI):
 	@mkdir -p $(TOOLBIN)
 	@echo "Installing golangci-lint $(GOLANGCI_VERSION) into $(TOOLBIN)"
-	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
+	@# Fetch install.sh from the release tag, not master: master's checksum
+	@# lookup also matches the release's .sbom.json line and fails to verify.
+	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_VERSION)/install.sh \
 		| sh -s -- -b $(TOOLBIN) $(GOLANGCI_VERSION)
 
 lint: $(GOLANGCI) ## Run golangci-lint (installs it locally if missing)
