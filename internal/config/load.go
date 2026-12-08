@@ -149,17 +149,18 @@ func expandConfig(cfg Config) (Config, error) {
 		}
 	}
 	return Config{
-		VaultPath:    vault,
-		WeeklyGlob:   cfg.WeeklyGlob,
-		Roots:        roots,
-		Account:      cfg.Account,
-		Role:         cfg.Role,
-		SpoolDir:     spool,
-		Git:          Git{AuthorEmails: emails},
-		TicketRegex:  cfg.TicketRegex,
-		ExcludeGlobs: globs,
-		Summarizer:   cfg.Summarizer,
-		NoteLinks:    links,
+		VaultPath:     vault,
+		WeeklyGlob:    cfg.WeeklyGlob,
+		Roots:         roots,
+		Account:       cfg.Account,
+		Role:          cfg.Role,
+		SpoolDir:      spool,
+		HandoffBucket: cfg.HandoffBucket,
+		Git:           Git{AuthorEmails: emails},
+		TicketRegex:   cfg.TicketRegex,
+		ExcludeGlobs:  globs,
+		Summarizer:    cfg.Summarizer,
+		NoteLinks:     links,
 	}, nil
 }
 
@@ -179,6 +180,10 @@ func applyDefaults(cfg Config) Config {
 	cfg.WeeklyGlob = weekly
 	cfg.Summarizer = summarizer
 	cfg.SpoolDir = spool
+	cfg.HandoffBucket = strings.TrimSpace(cfg.HandoffBucket)
+	if cfg.HandoffBucket == "" {
+		cfg.HandoffBucket = DefaultHandoffBucket
+	}
 	return cfg
 }
 

@@ -31,7 +31,7 @@ type noteBullet struct {
 
 // writeOwnBuckets splices the writer role's note.
 // Today's own-bucket bullets are merged with current-week spool days for
-// the Work heading. A spooler must not call this. An idle sync does not
+// the handoff_bucket heading. A spooler must not call this. An idle sync does not
 // create a missing week file. dry-run never reaches this function.
 func writeOwnBuckets(cfg config.Config, db *store.DB, now time.Time, logw io.Writer) (int, error) {
 	if cfg.Role != config.RoleWriter {

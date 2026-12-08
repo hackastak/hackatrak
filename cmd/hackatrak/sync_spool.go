@@ -12,10 +12,6 @@ import (
 	"github.com/hackastak/hackatrak/internal/store"
 )
 
-// workBucket is the weekly-note heading for work-account handoff.
-// A spool day labeled "Work" is the same heading.
-const workBucket = "Work"
-
 // publishSync is the role split after collect. The spooler writes a spool
 // file and does not open the weekly note. The writer splices the note.
 // The returned count is note bullets changed, never spool days.
@@ -80,8 +76,8 @@ func writeSpool(cfg config.Config, db *store.DB, now time.Time, logw io.Writer) 
 	return err
 }
 
-// spoolBullets reads every current-week spool file and keeps the days that
-// belong in the Work bucket. Other headings are logged and skipped so a
+// spoolBullets reads every current-week spool file and keeps the days whose
+// bucket is cfg.HandoffBucket. Other headings are logged and skipped so a
 // spool cannot splice the writer's own journal. The marker is added later
 // by the same splice path as an own-bucket bullet.
 func spoolBullets(cfg config.Config, now time.Time, logger *log.Logger) ([]noteBullet, error) {
@@ -100,10 +96,10 @@ func spoolBullets(cfg config.Config, now time.Time, logger *log.Logger) ([]noteB
 			return nil, fmt.Errorf("sync: %s is %04d-W%02d, not %04d-W%02d", path, file.Year, file.Week, year, week)
 		}
 		for _, day := range file.Days {
-			bucket, ok := workHeading(day.Bucket)
-			if !ok {
+			bucket := cfg.HandoffBucket
+			if strings.TrimSpace(day.Bucket) != bucket {
 				if logger != nil {
-					logger.Printf("sync: skip spool %s %s: bucket %q is not %s", day.Date, day.Slug, day.Bucket, workBucket)
+					logger.Printf("sync: skip spool %s %s: bucket %q is not %s", day.Date, day.Slug, day.Bucket, bucket)
 				}
 				continue
 			}
@@ -117,13 +113,4 @@ func spoolBullets(cfg config.Config, now time.Time, logger *log.Logger) ([]noteB
 		}
 	}
 	return bullets, nil
-}
-
-func workHeading(bucket string) (string, bool) {
-	switch strings.TrimSpace(bucket) {
-	case "Work", workBucket:
-		return workBucket, true
-	default:
-		return "", false
-	}
 }

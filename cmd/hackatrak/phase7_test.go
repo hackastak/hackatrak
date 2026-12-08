@@ -71,7 +71,7 @@ func TestPhase7HandPlacedSpoolRoundTrip(t *testing.T) {
 	}
 	note := readNote(t, notePath)
 	weekday := now.Weekday().String()
-	workSide := weekdaySection(t, note, workBucket, weekday)
+	workSide := weekdaySection(t, note, config.DefaultHandoffBucket, weekday)
 	want := visible + " <!-- ht:" + slug + " -->"
 	if !strings.Contains(workSide, want) {
 		t.Fatalf("Work %s = %q, want %q", weekday, workSide, want)

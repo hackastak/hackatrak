@@ -97,6 +97,30 @@ author_emails = ["me@example.com"]
 	if cfg.Summarizer != SummarizerMechanical {
 		t.Errorf("Summarizer = %q, want %q", cfg.Summarizer, SummarizerMechanical)
 	}
+	if cfg.HandoffBucket != DefaultHandoffBucket {
+		t.Errorf("HandoffBucket = %q, want %q", cfg.HandoffBucket, DefaultHandoffBucket)
+	}
+}
+
+func TestLoadKeepsHandoffBucket(t *testing.T) {
+	dir := t.TempDir()
+	path := writeConfig(t, dir, `
+vault_path = "~"
+account = "hackastak"
+role = "writer"
+handoff_bucket = "  Day Job  "
+
+[[roots]]
+path = "~"
+bucket = "Hackastak"
+`)
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.HandoffBucket != "Day Job" {
+		t.Errorf("HandoffBucket = %q, want trimmed %q", cfg.HandoffBucket, "Day Job")
+	}
 }
 
 func TestLoadMalformedIncludesLine(t *testing.T) {

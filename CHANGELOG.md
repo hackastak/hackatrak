@@ -28,7 +28,7 @@ release (`v0.1.0`). Until then it all lives under _Unreleased_.
   activity into per-day presence, and persists it to the local store.
 - Writer-role `sync` splices one marked bullet per project into today's
   weekday of that root's weekly-note bucket. It also splices current-week
-  spool days labeled `Work` or `Work` into that heading
+  spool days whose bucket matches `handoff_bucket` (default `Work`) into that heading
   and skips any other spool heading. A re-run replaces the marked line and
   leaves hand-written lines alone. Spool files are left in place. A missing
   week file is created from `_templates/Weekly_note.md` only when there is

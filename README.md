@@ -27,8 +27,8 @@ SQLite database — no accounts, no servers, nothing leaves your machine.
 4. What happens next depends on `role` in the config. A `writer` account (the
    personal Mac) splices one bullet per project into today's weekday under that
    root's bucket in the weekly note. The same run reads current-week spool
-   files and splices days labeled `Work` or `Work` into
-   that heading. Each auto line ends with an invisible `<!-- ht:<slug> -->`
+   files and splices days whose bucket matches `handoff_bucket` (default
+   `Work`) into that heading. Each auto line ends with an invisible `<!-- ht:<slug> -->`
    marker. A re-run replaces that line and leaves unmarked lines alone. Spool
    files are not deleted. A missing week file is created from
    `_templates/Weekly_note.md` only when there is a bullet to write.
@@ -275,6 +275,7 @@ spooler and must not set `role` to `"writer"`.
 | `account` | yes | none | This macOS account. One filename segment: letters, digits, `.`, `_`, `-`. It must not contain `..`. Used in `spool-<account>-<YYYY>-W<ww>.json`. |
 | `role` | yes | none | `writer` or `spooler`. |
 | `spool_dir` | no | `_Weekly/.hackatrak` | Cross-account spool directory. It must sit inside the vault, must not contain `..`, and does not need to exist yet. A relative path is joined to `vault_path`. `~` is expanded. |
+| `handoff_bucket` | no | `Work` | Writer only. Weekly-note heading for spooled work-account days. Only spool days whose bucket matches it are spliced. The spooler's `roots[].bucket` should use the same name. |
 | `ticket_regex` | no | none | Tried against the branch name, then the commit message. No match omits the parentheses in the bullet. |
 | `exclude_globs` | no | none | Extra mtime-scan ignores, on top of the built-ins below. |
 | `summarizer` | no | `mechanical` | `mechanical` or `ollama`. `ollama` is accepted and returns an error until that summarizer is implemented. |
@@ -294,9 +295,8 @@ and are not a config field.
 
 `role = "writer"` splices one marked bullet per project into today's weekday
 under that root's bucket. The same run reads every current-week spool file
-and splices a day whose bucket is `Work` or `Work` into
-the `Work` heading. Any other spool bucket is logged
-and skipped. Spool files are not deleted. Only the writer opens the weekly
+and splices a day whose bucket matches `handoff_bucket` (default `Work`) into
+that heading. Any other spool bucket is logged and skipped. Spool files are not deleted. Only the writer opens the weekly
 note.
 
 `role = "spooler"` writes only its own spool file and never opens the note.
@@ -310,6 +310,7 @@ vault_path = "~/Developer/My_Notes"
 account = "hackastak"
 role = "writer"
 spool_dir = "_Weekly/.hackatrak"
+handoff_bucket = "Work"
 ticket_regex = 'PROJ-\\d+'
 summarizer = "mechanical"
 

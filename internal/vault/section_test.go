@@ -50,7 +50,7 @@ func TestLocateSectionTargetsBucketJournalWeekday(t *testing.T) {
 			absent: []string{
 				"Finish the Hackatrak work tracker",
 				"<!-- ht:hackatrak -->",
-				"Work",
+				"# Work",
 				"Tuesday",
 			},
 		},

@@ -9,6 +9,10 @@ const DefaultWeeklyGlob = "_Weekly/{YYYY}/{YYYY}-W{ww}.md"
 // Load joins it to vault_path. The directory does not need to exist yet.
 const DefaultSpoolDir = "_Weekly/.hackatrak"
 
+// DefaultHandoffBucket is the weekly-note heading a writer splices
+// spooled work-account days into when handoff_bucket is not set.
+const DefaultHandoffBucket = "Work"
+
 // Role is which account this binary is running as.
 type Role string
 
@@ -44,16 +48,20 @@ type Git struct {
 // roots[].bucket: one account may map several roots to different headings.
 // A writer splices the weekly note. A spooler writes only its spool.
 type Config struct {
-	VaultPath    string     `toml:"vault_path"`
-	WeeklyGlob   string     `toml:"weekly_glob"`
-	Roots        []Root     `toml:"roots"`
-	Account      string     `toml:"account"`
-	Role         Role       `toml:"role"`
-	SpoolDir     string     `toml:"spool_dir"`
-	Git          Git        `toml:"git"`
-	TicketRegex  string     `toml:"ticket_regex"`
-	ExcludeGlobs []string   `toml:"exclude_globs"`
-	Summarizer   Summarizer `toml:"summarizer"`
+	VaultPath  string `toml:"vault_path"`
+	WeeklyGlob string `toml:"weekly_glob"`
+	Roots      []Root `toml:"roots"`
+	Account    string `toml:"account"`
+	Role       Role   `toml:"role"`
+	SpoolDir   string `toml:"spool_dir"`
+	// HandoffBucket is the weekly-note heading for spooled work-account days.
+	// A writer splices only spool days whose bucket matches it, and a
+	// spooler's roots[].bucket should use the same name.
+	HandoffBucket string     `toml:"handoff_bucket"`
+	Git           Git        `toml:"git"`
+	TicketRegex   string     `toml:"ticket_regex"`
+	ExcludeGlobs  []string   `toml:"exclude_globs"`
+	Summarizer    Summarizer `toml:"summarizer"`
 	// NoteLinks maps a project folder name (the wikilink slug) to the vault
 	// note its bullets link to. An unmapped slug links to itself.
 	NoteLinks map[string]string `toml:"note_links"`

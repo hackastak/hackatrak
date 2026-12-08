@@ -59,7 +59,7 @@ func TestSyncSpoolerWritesSpoolAndLeavesNote(t *testing.T) {
 		t.Fatalf("spool = %#v", file)
 	}
 	day := file.Days[0]
-	if day.Date != now.Format("2006-01-02") || day.Bucket != workBucket || day.Slug != "example-service" {
+	if day.Date != now.Format("2006-01-02") || day.Bucket != config.DefaultHandoffBucket || day.Slug != "example-service" {
 		t.Fatalf("day = %#v", day)
 	}
 	if day.Ticket != "PROJ-9" || strings.Contains(day.Text, "<!-- ht:") {
@@ -184,7 +184,7 @@ func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
 	}
 	note := readNote(t, notePath)
 	weekday := now.Weekday().String()
-	workSide := weekdaySection(t, note, workBucket, weekday)
+	workSide := weekdaySection(t, note, config.DefaultHandoffBucket, weekday)
 	if !strings.Contains(workSide, "- [[example-service]] (PROJ-9): arrived from the spool <!-- ht:example-service -->") {
 		t.Fatalf("Work %s = %q", weekday, workSide)
 	}
@@ -215,5 +215,37 @@ func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
 	}
 	if !strings.Contains(reread, "set up production repo infra") && !bytes.Contains(before, []byte("set up production repo infra")) {
 		t.Fatal("fixture lost an unmarked line")
+	}
+}
+
+func TestSpoolBulletsUseConfiguredHandoffBucket(t *testing.T) {
+	spoolDir := t.TempDir()
+	now := time.Now()
+	year, week := now.ISOWeek()
+	path, err := spool.Path(spoolDir, "work", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := now.Format("2006-01-02")
+	if _, err := spool.Write(path, spool.File{
+		Version: spool.Version,
+		Account: "work",
+		Year:    year,
+		Week:    week,
+		Days: []spool.Day{
+			{Date: date, Bucket: " Day Job ", Slug: "kept", Text: "- [[kept]]: in the handoff heading"},
+			{Date: date, Bucket: "Work", Slug: "dropped", Text: "- [[dropped]]: default heading, not configured"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.Config{SpoolDir: spoolDir, HandoffBucket: "Day Job"}
+	got, err := spoolBullets(cfg, now, nil)
+	if err != nil {
+		t.Fatalf("spoolBullets() error = %v", err)
+	}
+	if len(got) != 1 || got[0].Slug != "kept" || got[0].Bucket != "Day Job" {
+		t.Fatalf("spoolBullets() = %#v, want only the Day Job day", got)
 	}
 }

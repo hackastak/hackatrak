@@ -18,10 +18,14 @@ account = "hackastak"
 # role: "writer" or "spooler".
 # writer splices bullets into the weekly note.
 # spooler writes only its spool file and never edits the note.
-# The writer splices spool days whose bucket is "Work" or
-# "Work" into the Work heading. Any other spool
-# bucket is logged and skipped. Spool files are not deleted.
+# The writer splices spool days whose bucket matches handoff_bucket.
+# Any other spool bucket is logged and skipped. Spool files are not deleted.
 role = "writer"
+
+# handoff_bucket: writer only. The weekly-note heading for spooled
+# work-account days. The spooler's roots[].bucket should use the same name.
+# Omit this key to use "Work".
+handoff_bucket = "Work"
 
 # spool_dir: directory for cross-account spool files, inside the vault.
 # Relative paths are joined to vault_path. ~ is expanded.
