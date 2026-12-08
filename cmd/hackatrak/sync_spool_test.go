@@ -115,7 +115,28 @@ func TestSyncSpoolerIdleDoesNotCreateSpoolOrNote(t *testing.T) {
 	}
 }
 
+// TestSyncWriterMergesSpoolIntoWork spools a work day for each weekday of
+// the current ISO week. Spool days splice under their own date, so every
+// weekday is covered on every run, whatever today is. The fixture already
+// has a marked work bullet under Monday, which the Monday case replaces.
 func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
+	monday := isoWeekMonday(time.Now())
+	for offset := 0; offset < 5; offset++ {
+		day := monday.AddDate(0, 0, offset)
+		t.Run(day.Weekday().String(), func(t *testing.T) {
+			testSyncWriterMergesSpoolDay(t, day)
+		})
+	}
+}
+
+// isoWeekMonday returns local midnight on the Monday of now's ISO week.
+func isoWeekMonday(now time.Time) time.Time {
+	back := (int(now.Weekday()) + 6) % 7
+	y, m, d := now.AddDate(0, 0, -back).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+}
+
+func testSyncWriterMergesSpoolDay(t *testing.T, spoolDay time.Time) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	vaultPath := filepath.Join(home, "vault")
@@ -157,7 +178,7 @@ func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
 		Week:    week,
 		Days: []spool.Day{
 			{
-				Date:   now.Format("2006-01-02"),
+				Date:   spoolDay.Format("2006-01-02"),
 				Bucket: "Work",
 				Slug:   "example-service",
 				Ticket: "PROJ-9",
@@ -184,9 +205,10 @@ func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
 	}
 	note := readNote(t, notePath)
 	weekday := now.Weekday().String()
-	workSide := weekdaySection(t, note, config.DefaultHandoffBucket, weekday)
+	spoolWeekday := spoolDay.Weekday().String()
+	workSide := weekdaySection(t, note, config.DefaultHandoffBucket, spoolWeekday)
 	if !strings.Contains(workSide, "- [[example-service]] (PROJ-9): arrived from the spool <!-- ht:example-service -->") {
-		t.Fatalf("Work %s = %q", weekday, workSide)
+		t.Fatalf("Work %s = %q", spoolWeekday, workSide)
 	}
 	if strings.Contains(note, "ht:not-work") || strings.Contains(note, "must stay out") {
 		t.Fatalf("non-Work spool day was spliced:\n%s", note)
@@ -207,8 +229,9 @@ func TestSyncWriterMergesSpoolIntoWork(t *testing.T) {
 		t.Fatalf("re-run wrote bullets: %q", again)
 	}
 	reread := readNote(t, notePath)
-	if strings.Count(reread, "<!-- ht:example-service -->") != 1 {
-		t.Fatalf("re-run duplicated the Work marker:\n%s", reread)
+	rereadDay := weekdaySection(t, reread, config.DefaultHandoffBucket, spoolWeekday)
+	if strings.Count(rereadDay, "<!-- ht:example-service -->") != 1 {
+		t.Fatalf("re-run duplicated the Work marker under %s:\n%s", spoolWeekday, rereadDay)
 	}
 	if reread != note {
 		t.Fatal("re-run changed the note")
