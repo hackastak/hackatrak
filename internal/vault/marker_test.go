@@ -84,7 +84,7 @@ func TestMarkerSlugMatching(t *testing.T) {
 
 func TestFindMarkedLineUnderToday(t *testing.T) {
 	note := string(readFixture(t, "2026-W45.md"))
-	chicago := mustLocation(t, "America/Chicago")
+	chicago := mustChicago(t)
 
 	tests := []struct {
 		name    string
@@ -205,7 +205,7 @@ func TestFindMarkedLineNestedAndTrailingSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := "# Hackastak\n\n#### Daily Journal\nSunday\n- hand written, no marker\n\t- nested " + marker + "  \nMonday\n"
-	day := time.Date(2026, 11, 8, 21, 0, 0, 0, mustLocation(t, "America/Chicago"))
+	day := time.Date(2026, 11, 8, 21, 0, 0, 0, mustChicago(t))
 	got, ok, err := FindMarkedLine(note, "Hackastak", "My Repo", day)
 	if err != nil || !ok {
 		t.Fatalf("find = %#v, %v, %v", got, ok, err)

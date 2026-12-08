@@ -67,7 +67,7 @@ func TestUninstallCommandDoesNotNeedConfig(t *testing.T) {
 	if err := os.WriteFile(agent.PlistPath, []byte("plist"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	restoreRunner(t, func(_ context.Context, name string, args ...string) (string, error) {
+	restoreRunner(t, func(_ context.Context, _ string, _ ...string) (string, error) {
 		return "", nil
 	})
 

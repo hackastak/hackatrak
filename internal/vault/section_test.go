@@ -9,7 +9,7 @@ import (
 
 func TestLocateSectionTargetsBucketJournalWeekday(t *testing.T) {
 	note := string(readFixture(t, "2026-W45.md"))
-	chicago := mustLocation(t, "America/Chicago")
+	chicago := mustChicago(t)
 
 	tests := []struct {
 		name   string

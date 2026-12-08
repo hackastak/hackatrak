@@ -50,11 +50,11 @@ func CurrentProgram() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("launchd: executable: %w", err)
 	}
-	resolved, err := filepath.EvalSymlinks(exe)
-	if err != nil {
-		return exe, nil
+	// An unresolvable symlink is not fatal: fall back to the path as given.
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		return resolved, nil
 	}
-	return resolved, nil
+	return exe, nil
 }
 
 // IsEphemeralProgram reports a go run / go test cache binary.
@@ -118,7 +118,7 @@ func Start(ctx context.Context, agent Agent, runner Runner) error {
 	if _, err := runner(ctx, "launchctl", "start", label); err == nil {
 		return nil
 	} else if _, kickErr := runner(ctx, "launchctl", "kickstart", agent.Service()); kickErr != nil {
-		return fmt.Errorf("launchd: start: %w; kickstart: %v", err, kickErr)
+		return fmt.Errorf("launchd: start: %w; kickstart: %w", err, kickErr)
 	}
 	return nil
 }
@@ -143,7 +143,7 @@ func enable(ctx context.Context, runner Runner, agent Agent) (LoadMethod, error)
 	}
 	_, _ = runner(ctx, "launchctl", "unload", "-w", agent.PlistPath)
 	if _, loadErr := runner(ctx, "launchctl", "load", "-w", agent.PlistPath); loadErr != nil {
-		return "", fmt.Errorf("bootstrap: %w; load: %v; bootout: %v", err, loadErr, bootoutErr)
+		return "", fmt.Errorf("bootstrap: %w; load: %w; bootout: %w", err, loadErr, bootoutErr)
 	}
 	return MethodLoad, nil
 }
@@ -160,7 +160,7 @@ func unload(ctx context.Context, runner Runner, agent Agent) error {
 	if unloadErr == nil || serviceMissing(unloadErr.Error()) {
 		return nil
 	}
-	return fmt.Errorf("uninstall: bootout: %w; unload: %v", err, unloadErr)
+	return fmt.Errorf("uninstall: bootout: %w; unload: %w", err, unloadErr)
 }
 
 func serviceMissing(msg string) bool {

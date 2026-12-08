@@ -22,14 +22,14 @@ func TestSyncWriterSplicesOwnBucketOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyWeeklyTemplate(t, vaultPath)
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before, err := os.ReadFile(notePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	gitCmd(t, repo, "init", "-b", "PROJ-42")
 	gitCommitAt(t, repo, commitOnToday(-2*time.Minute), "me@example.com", "Me", "wire the writer")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync")
 	if err != nil {
@@ -90,7 +90,7 @@ func TestSyncWriterReplacesMarkedLine(t *testing.T) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	stale := insertUnderWeekday(t, readNote(t, notePath), "Hackastak", time.Now().Weekday().String(),
 		"- [[demo]] (PROJ-1): stale summary <!-- ht:demo -->")
 	if err := os.WriteFile(notePath, []byte(stale), 0o644); err != nil {
@@ -98,7 +98,7 @@ func TestSyncWriterReplacesMarkedLine(t *testing.T) {
 	}
 	gitCmd(t, repo, "init", "-b", "PROJ-42")
 	gitCommitAt(t, repo, commitOnToday(-time.Minute), "me@example.com", "Me", "replace the marked line")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync")
 	if err != nil {
@@ -133,7 +133,7 @@ func TestSyncWriterCreatesMissingWeek(t *testing.T) {
 	copyWeeklyTemplate(t, vaultPath)
 	gitCmd(t, repo, "init", "-b", "main")
 	gitCommitAt(t, repo, commitOnToday(-time.Minute), "me@example.com", "Me", "create the week file")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	notePath, err := vault.NotePath(vaultPath, time.Now())
 	if err != nil {
@@ -178,7 +178,7 @@ func TestSyncWriterFileOnlyBullet(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "main.go"), []byte("package demo\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync")
 	if err != nil {
@@ -213,7 +213,7 @@ func TestSyncWriterSkipsScanRootTouch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "LORIEN", "runs.tsv"), []byte("run\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 	dbPath, err := store.DefaultPath()
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +313,7 @@ func TestSyncSpoolerDoesNotTouchNote(t *testing.T) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	before, err := os.ReadFile(notePath)
 	if err != nil {
 		t.Fatal(err)
@@ -350,7 +350,7 @@ func TestSyncDryRunDoesNotWriteNote(t *testing.T) {
 	copyWeeklyTemplate(t, vaultPath)
 	gitCmd(t, repo, "init", "-b", "main")
 	gitCommitAt(t, repo, commitOnToday(-time.Minute), "me@example.com", "Me", "dry run only")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync", "--dry-run")
 	if err != nil {
@@ -379,7 +379,7 @@ func TestSyncWriterIdleDoesNotCreateNote(t *testing.T) {
 	}
 	copyWeeklyTemplate(t, vaultPath)
 	gitCmd(t, repo, "init", "-b", "main")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync")
 	if err != nil {
@@ -397,9 +397,10 @@ func TestSyncWriterIdleDoesNotCreateNote(t *testing.T) {
 	}
 }
 
-func writeWriterConfig(t *testing.T, home, vaultPath, root, bucket string) {
+// writeWriterConfig writes a writer config with one root in the Hackastak bucket.
+func writeWriterConfig(t *testing.T, home, vaultPath, root string) {
 	t.Helper()
-	body := "vault_path = " + quote(vaultPath) + "\nrole = \"writer\"\naccount = \"hackastak\"\nticket_regex = 'PROJ-\\d+'\n\n[[roots]]\npath = " + quote(root) + "\nbucket = " + quote(bucket) + "\n\n[git]\nauthor_emails = [\"me@example.com\"]\n"
+	body := "vault_path = " + quote(vaultPath) + "\nrole = \"writer\"\naccount = \"hackastak\"\nticket_regex = 'PROJ-\\d+'\n\n[[roots]]\npath = " + quote(root) + "\nbucket = \"Hackastak\"\n\n[git]\nauthor_emails = [\"me@example.com\"]\n"
 	writeConfigBody(t, home, body)
 }
 
@@ -418,9 +419,10 @@ func copyWeeklyTemplate(t *testing.T, vaultPath string) {
 	}
 }
 
-func placeWeekFixture(t *testing.T, vaultPath, name string) string {
+// placeWeekFixture copies the 2026-W45.md fixture into this week's note path.
+func placeWeekFixture(t *testing.T, vaultPath string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "vault", "testdata", name))
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "vault", "testdata", "2026-W45.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 func TestISOWeekMondayStart(t *testing.T) {
-	chicago := mustLocation(t, "America/Chicago")
+	chicago := mustChicago(t)
 	utc := time.UTC
 
 	tests := []struct {
@@ -161,9 +161,9 @@ func TestResolveNotePath(t *testing.T) {
 	})
 }
 
-func mustLocation(t *testing.T, name string) *time.Location {
+func mustChicago(t *testing.T) *time.Location {
 	t.Helper()
-	loc, err := time.LoadLocation(name)
+	loc, err := time.LoadLocation("America/Chicago")
 	if err != nil {
 		t.Fatal(err)
 	}

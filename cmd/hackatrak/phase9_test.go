@@ -25,10 +25,10 @@ func TestPhase9ReviewAndManualLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	copyWeeklyTemplate(t, vaultPath)
-	notePath := placeWeekFixture(t, vaultPath, "2026-W45.md")
+	notePath := placeWeekFixture(t, vaultPath)
 	gitCmd(t, repo, "init", "-b", "PROJ-42")
 	gitCommitAt(t, repo, commitOnToday(-time.Minute), "me@example.com", "Me", "wire the review")
-	writeWriterConfig(t, home, vaultPath, root, "Hackastak")
+	writeWriterConfig(t, home, vaultPath, root)
 
 	out, err := execute(t, "sync")
 	if err != nil {
