@@ -49,7 +49,7 @@ func runLog(cmd *cobra.Command, entry string) error {
 	if err != nil {
 		return err
 	}
-	text := formatBullet(parsed.slug, summarize.Summary{Line: parsed.text, Ticket: parsed.ticket})
+	text := formatBullet(parsed.slug, state.cfg.NoteLinks, summarize.Summary{Line: parsed.text, Ticket: parsed.ticket})
 	if text == "" {
 		return fmt.Errorf("log: entry is empty")
 	}

@@ -141,6 +141,13 @@ func expandConfig(cfg Config) (Config, error) {
 	}
 	emails := append([]string(nil), cfg.Git.AuthorEmails...)
 	globs := append([]string(nil), cfg.ExcludeGlobs...)
+	var links map[string]string
+	if len(cfg.NoteLinks) > 0 {
+		links = make(map[string]string, len(cfg.NoteLinks))
+		for slug, note := range cfg.NoteLinks {
+			links[slug] = note
+		}
+	}
 	return Config{
 		VaultPath:    vault,
 		WeeklyGlob:   cfg.WeeklyGlob,
@@ -152,6 +159,7 @@ func expandConfig(cfg Config) (Config, error) {
 		TicketRegex:  cfg.TicketRegex,
 		ExcludeGlobs: globs,
 		Summarizer:   cfg.Summarizer,
+		NoteLinks:    links,
 	}, nil
 }
 

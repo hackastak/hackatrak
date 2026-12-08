@@ -155,7 +155,7 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 			if err := upsertPresence(db, row, summary.Ticket); err != nil {
 				return nil, fmt.Errorf("sync: %w", err)
 			}
-			text := formatBullet(project.Slug, summary)
+			text := formatBullet(project.Slug, cfg.NoteLinks, summary)
 			if text == "" {
 				continue
 			}
@@ -315,15 +315,25 @@ func upsertPresence(db *store.DB, row derive.DayPresence, ticket string) error {
 	return err
 }
 
-func formatBullet(slug string, summary summarize.Summary) string {
+// formatBullet builds a weekly-note bullet. A slug mapped in links points at
+// that note and keeps the folder name as the alias: [[note|slug]].
+func formatBullet(slug string, links map[string]string, summary summarize.Summary) string {
 	line := strings.TrimSpace(summary.Line)
 	if slug == "" || line == "" {
 		return ""
 	}
+	link := wikilink(slug, links)
 	if summary.Ticket != "" {
-		return fmt.Sprintf("- [[%s]] (%s): %s", slug, summary.Ticket, line)
+		return fmt.Sprintf("- %s (%s): %s", link, summary.Ticket, line)
 	}
-	return fmt.Sprintf("- [[%s]]: %s", slug, line)
+	return fmt.Sprintf("- %s: %s", link, line)
+}
+
+func wikilink(slug string, links map[string]string) string {
+	if note := strings.TrimSpace(links[slug]); note != "" && note != slug {
+		return "[[" + note + "|" + slug + "]]"
+	}
+	return "[[" + slug + "]]"
 }
 
 func sameLocalDay(at, now time.Time) bool {

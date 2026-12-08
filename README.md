@@ -282,6 +282,7 @@ spooler and must not set `role` to `"writer"`.
 | `roots[].path` | yes | none | Existing directory. Only this account's trees. |
 | `roots[].bucket` | yes | none | Weekly-note heading for that path prefix. |
 | `git.author_emails` | no | none | Commits by other addresses are ignored. An empty list records no commits. |
+| `note_links` | no | none | Table of project folder name → vault note name. A mapped project's bullets link `[[note\|folder]]`. An unmapped project links `[[folder]]`. A note name may be a vault path but must not contain `\|`, `#`, `^`, `[[`, `]]`, or a newline. |
 
 Built-in mtime excludes, always on, are `.git/`, build-output directories
 (`node_modules`, `vendor`, `dist`, `build`, `target`, `coverage`, `.next`,

@@ -54,6 +54,12 @@ summarizer = "mechanical"
 path = "~/Developer"
 bucket = "Hackastak"
 
+# note_links: project folder name -> vault note name. Bullets for a mapped
+# project link [[note|folder]] so they land on an existing note. An unmapped
+# project links [[folder]]. Must come after the top-level fields.
+[note_links]
+"Iso-ARPG" = "Godot_Iso_ARPG_Plan"
+
 [git]
 # author_emails: only commits by these addresses count.
 author_emails = ["you@example.com"]

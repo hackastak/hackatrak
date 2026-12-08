@@ -31,6 +31,7 @@ func TestReadmeConfigReference(t *testing.T) {
 		"path",
 		"bucket",
 		"author_emails",
+		"note_links",
 		"writer",
 		"spooler",
 		"Required",

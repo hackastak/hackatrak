@@ -36,6 +36,7 @@ func TestExampleDocumentsEveryField(t *testing.T) {
 		{"summarizer"},
 		{"roots"},
 		{"git", "author_emails"},
+		{"note_links"},
 	}
 	for _, key := range defined {
 		if !md.IsDefined(key...) {

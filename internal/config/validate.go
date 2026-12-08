@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -59,7 +60,30 @@ func Validate(cfg Config) error {
 	if cfg.Summarizer != "" && cfg.Summarizer != SummarizerMechanical && cfg.Summarizer != SummarizerOllama {
 		errs = append(errs, &FieldError{Field: "summarizer", Msg: `must be "mechanical" or "ollama"`})
 	}
+	errs = append(errs, validateNoteLinks(cfg.NoteLinks)...)
 	return errors.Join(errs...)
+}
+
+// validateNoteLinks requires each note_links target to be a non-empty note
+// name that cannot break out of [[note|slug]]: no |, [[, ]], #, ^, or newline.
+func validateNoteLinks(links map[string]string) []error {
+	slugs := make([]string, 0, len(links))
+	for slug := range links {
+		slugs = append(slugs, slug)
+	}
+	sort.Strings(slugs)
+	var errs []error
+	for _, slug := range slugs {
+		note := links[slug]
+		field := "note_links." + slug
+		switch {
+		case strings.TrimSpace(note) == "":
+			errs = append(errs, &FieldError{Field: field, Msg: "required"})
+		case strings.ContainsAny(note, "|#^\n\r") || strings.Contains(note, "[[") || strings.Contains(note, "]]"):
+			errs = append(errs, &FieldError{Field: field, Msg: `must be a note name without |, #, ^, [[, ]], or a newline`})
+		}
+	}
+	return errs
 }
 
 // CheckAccount reports whether account can appear in a spool filename.
