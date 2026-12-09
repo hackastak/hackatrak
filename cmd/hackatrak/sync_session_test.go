@@ -88,8 +88,8 @@ func TestSyncSessionOnlyDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	section := weekdaySection(t, readNote(t, notePath), "Hackastak", time.Now().Weekday().String())
-	if !strings.Contains(section, "- [[demo]]: touched 1 file (plan.go) <!-- ht:demo -->") {
-		t.Errorf("section = %q, want the session's file bullet", section)
+	if !strings.Contains(section, "- [[demo]]: plan the session tracker <!-- ht:demo -->") {
+		t.Errorf("section = %q, want the session's prompt bullet", section)
 	}
 
 	again, err := execute(t, "sync")
@@ -104,7 +104,7 @@ func TestSyncSessionOnlyDay(t *testing.T) {
 func TestSyncSessionAndCommitDay(t *testing.T) {
 	f := newSessionSyncFixture(t)
 	gitCommitAt(t, f.repo, commitOnToday(-2*time.Minute), "me@example.com", "Me", "wire the tracker")
-	f.writeSession(t, "Wire the tracker")
+	f.writeSession(t, "Plan the wiring")
 
 	out, err := execute(t, "sync")
 	if err != nil {
@@ -122,8 +122,8 @@ func TestSyncSessionAndCommitDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := readNote(t, notePath)
-	if strings.Count(note, "<!-- ht:demo -->") != 1 || !strings.Contains(note, "- [[demo]]: wire the tracker <!-- ht:demo -->") {
-		t.Errorf("note = %q, want one demo bullet from the commit", note)
+	if strings.Count(note, "<!-- ht:demo -->") != 1 || !strings.Contains(note, "- [[demo]]: plan the wiring <!-- ht:demo -->") {
+		t.Errorf("note = %q, want one demo bullet from the session", note)
 	}
 }
 
@@ -145,5 +145,37 @@ func TestSyncDryRunDoesNotIngestSessions(t *testing.T) {
 	}
 	if len(rows) != 0 {
 		t.Fatalf("session rows after dry-run = %d, want 0", len(rows))
+	}
+}
+
+func TestSyncSessionSecretNeverReachesNote(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	const secret = "sk-proj-0123456789abcdefghijKLMN"
+	f.writeSession(t, "Please rotate "+secret+" in the deploy config")
+
+	if out, err := execute(t, "sync"); err != nil {
+		t.Fatalf("sync: %v\n%s", err, out)
+	}
+	notePath, err := vault.NotePath(f.vault, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := readNote(t, notePath)
+	if strings.Contains(note, secret) {
+		t.Fatalf("secret reached the weekly note:\n%s", note)
+	}
+	if !strings.Contains(note, "- [[demo]]: rotate [redacted] in the deploy config <!-- ht:demo -->") {
+		t.Errorf("note = %q, want the redacted prompt bullet", note)
+	}
+
+	out, err := execute(t, "today", "--json")
+	if err != nil {
+		t.Fatalf("today --json: %v\n%s", err, out)
+	}
+	if strings.Contains(out, secret) || !strings.Contains(out, `"work": "rotate [redacted] in the deploy config"`) {
+		t.Errorf("today --json = %s, want the same redacted line", out)
+	}
+	if !strings.Contains(out, `"source": "session"`) {
+		t.Errorf("today --json = %s, want source session", out)
 	}
 }

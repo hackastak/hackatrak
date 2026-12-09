@@ -88,6 +88,10 @@ func (q *Query) projectDay(row store.DayPresence) (ProjectDay, error) {
 	if err != nil {
 		return ProjectDay{}, err
 	}
+	sessions, err := q.sessions(row.ProjectSlug, row.Day)
+	if err != nil {
+		return ProjectDay{}, err
+	}
 	return ProjectDay{
 		Slug:       row.ProjectSlug,
 		Day:        day,
@@ -95,10 +99,37 @@ func (q *Query) projectDay(row store.DayPresence) (ProjectDay, error) {
 		Source:     source,
 		Branch:     row.Branch,
 		Ticket:     row.Ticket,
+		Sessions:   sessions,
 		Commits:    commits,
 		FileCount:  row.FileCount,
 		FileSample: row.FileSample,
 	}, nil
+}
+
+// sessions returns the slug's session events on day (YYYY-MM-DD in q's
+// location), in stored order. None returns nil.
+func (q *Query) sessions(slug, day string) ([]Session, error) {
+	events, err := q.db.SessionEventsBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	loc := q.loc
+	if loc == nil {
+		loc = time.Local
+	}
+	var sessions []Session
+	for _, event := range events {
+		if event.OccurredAt.In(loc).Format("2006-01-02") != day {
+			continue
+		}
+		sessions = append(sessions, Session{
+			Tool:    event.Tool,
+			Models:  event.SessionModels(),
+			Prompts: event.SessionPrompts(),
+			Edited:  event.SessionEdited(),
+		})
+	}
+	return sessions, nil
 }
 
 func (q *Query) commits(hashes []string) ([]Commit, error) {

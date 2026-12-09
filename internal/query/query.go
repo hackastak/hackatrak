@@ -48,6 +48,16 @@ type Commit struct {
 	Body    string
 }
 
+// Session is one AI coding session's work on a project-day. Prompts are the
+// stored prompts, unredacted: they never leave the local store except
+// through a summarizer, which redacts. Edited is the stored path sample.
+type Session struct {
+	Tool    string
+	Models  []string
+	Prompts []string
+	Edited  []string
+}
+
 // ProjectDay is one project on one local calendar day.
 //
 // Slug is the wikilink target. Name, Root, and Bucket come from the project
@@ -64,6 +74,7 @@ type ProjectDay struct {
 	Source     Source
 	Branch     string
 	Ticket     string
+	Sessions   []Session
 	Commits    []Commit
 	FileCount  int
 	FileSample string
