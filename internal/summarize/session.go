@@ -92,7 +92,7 @@ func splitCommand(prompt string) (string, string, bool) {
 }
 
 func cleanPrompt(prompt string) string {
-	clause := firstSentence(stripFiller(prompt))
+	clause := firstSentence(stripFiller(strings.ReplaceAll(prompt, "’", "'")))
 	clause = lowerFirst(clause)
 	return capRunes(clause)
 }
@@ -125,15 +125,22 @@ func firstSentence(s string) string {
 	return strings.TrimRight(s, ".?!")
 }
 
-// lowerFirst lowercases a leading capital unless the word looks like an
-// acronym (its second letter is also upper case).
+// lowerFirst lowercases a leading capital unless the first word should keep
+// its case: the pronoun I (and I'm, I've), or a word with another capital
+// in it (an acronym like API, or a name like GitHub).
 func lowerFirst(s string) string {
-	first, size := utf8.DecodeRuneInString(s)
+	word, _, _ := strings.Cut(s, " ")
+	first, size := utf8.DecodeRuneInString(word)
 	if size == 0 || !unicode.IsUpper(first) {
 		return s
 	}
-	if second, _ := utf8.DecodeRuneInString(s[size:]); unicode.IsUpper(second) {
+	if word == "I" || strings.HasPrefix(word, "I'") {
 		return s
+	}
+	for _, r := range word[size:] {
+		if unicode.IsUpper(r) {
+			return s
+		}
 	}
 	return string(unicode.ToLower(first)) + s[size:]
 }

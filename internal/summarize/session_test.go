@@ -36,6 +36,21 @@ func TestMechanicalSessionLines(t *testing.T) {
 			want: "API docs for the store",
 		},
 		{
+			name: "a mixed-case proper noun keeps its case",
+			day:  Day{Sessions: []Session{sessionWith("GitHub Actions is failing on main")}},
+			want: "GitHub Actions is failing on main",
+		},
+		{
+			name: "the pronoun I keeps its case",
+			day:  Day{Sessions: []Session{sessionWith("I broke the build")}},
+			want: "I broke the build",
+		},
+		{
+			name: "a curly apostrophe filler is stripped",
+			day:  Day{Sessions: []Session{sessionWith("Let’s wire the resolver")}},
+			want: "wire the resolver",
+		},
+		{
 			name: "long prompts are capped near 70 runes on a word boundary",
 			day: Day{Sessions: []Session{sessionWith(
 				"refactor the transcript ingest loop so that every cursor write happens inside the same transaction as the rows",
@@ -134,6 +149,10 @@ func TestRedactSecrets(t *testing.T) {
 		{"long hex", "hash 9e107d9d372bb6826bd81d3542a419d6 seen", "hash [redacted] seen"},
 		{"key=value keeps the name", "set api_key=hunter2hunter2 and token: abc123", "set api_key=[redacted] and token: [redacted]"},
 		{"long mixed base64", "auth YWxhZGRpbjpvcGVuc2VzYW1lMTIzNDU2Nzg5MA== ok", "auth [redacted] ok"},
+		{"bearer token", "curl -H 'Authorization: Bearer abcdEFGH12345678ijkl' api", "curl -H 'Authorization: Bearer [redacted]' api"},
+		{"prose bearer is kept", "the bearer of news", "the bearer of news"},
+		{"aws access key id", "id AKIAIOSFODNN7EXAMPLE leaked", "id [redacted] leaked"},
+		{"slack token", "post with xoxb-123456789012-abcdefghij", "post with [redacted]"},
 		{"paths are not secrets", "edit /Users/me/Developer/Hackatrak/internal/sessions/resolve.go", "edit /Users/me/Developer/Hackatrak/internal/sessions/resolve.go"},
 		{"ordinary prose is untouched", "add the session resolver for PROJ-12", "add the session resolver for PROJ-12"},
 		{"short hex like a short sha is kept", "revert 4d71e4e", "revert 4d71e4e"},

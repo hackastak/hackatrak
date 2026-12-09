@@ -8,12 +8,11 @@ import (
 
 // summarizeSession is a stored session event as summarizer input.
 func summarizeSession(event store.Event) summarize.Session {
-	return summarize.Session{
-		Tool:    event.Tool,
-		Models:  event.SessionModels(),
-		Prompts: event.SessionPrompts(),
-		Edited:  event.SessionEdited(),
-	}
+	return summarizeQuerySession(query.NewSession(event))
+}
+
+func summarizeQuerySession(s query.Session) summarize.Session {
+	return summarize.Session{Tool: s.Tool, Models: s.Models, Prompts: s.Prompts, Edited: s.Edited}
 }
 
 // summarizeQuerySessions is review's session data as summarizer input.
@@ -23,7 +22,7 @@ func summarizeQuerySessions(sessions []query.Session) []summarize.Session {
 	}
 	out := make([]summarize.Session, len(sessions))
 	for i, s := range sessions {
-		out[i] = summarize.Session{Tool: s.Tool, Models: s.Models, Prompts: s.Prompts, Edited: s.Edited}
+		out[i] = summarizeQuerySession(s)
 	}
 	return out
 }

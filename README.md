@@ -310,7 +310,7 @@ prompt fall back to commit subjects, then edited files. `ticket_regex` is
 tried on the branch, then prompts, then commits.
 
 Prompt text is redacted before it becomes a summary line: `sk-…`, `xai-…`,
-and GitHub tokens, `name=value` pairs whose name ends in key, token, secret,
+GitHub, Slack (`xox…`), and AWS (`AKIA…`) tokens, `Bearer` credentials, `name=value` pairs whose name ends in key, token, secret,
 or password, hex runs of 32+ characters, and long mixed-case base64 runs.
 Full prompts stay only in the local SQLite database; the weekly note and
 the spool only ever get the one-line summary.
