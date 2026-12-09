@@ -195,7 +195,8 @@ func (r *Resolver) resolvePath(path string, isDir bool) (Assignment, bool) {
 	}
 	git, gitErr := scan.ResolveGitProject(canon)
 	ctx, ctxOK := r.context(canon, isDir)
-	if gitErr == nil && !(ctxOK && scan.PathWithin(git.Root, ctx.path)) {
+	contextInRepo := ctxOK && gitErr == nil && scan.PathWithin(git.Root, ctx.path)
+	if gitErr == nil && !contextInRepo {
 		bucket, err := scan.ResolveBucket(git.Root, r.roots)
 		if err != nil {
 			bucket = r.bucketOr(canon)
