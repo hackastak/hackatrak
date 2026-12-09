@@ -39,6 +39,7 @@ func runToday(cmd *cobra.Command, asJSON bool) error {
 	if err != nil {
 		return fmt.Errorf("today: %w", err)
 	}
+	days = labelIdeas(days, state.cfg.Sessions.FallbackProject)
 	summarizer, err := summarize.FromConfig(state.cfg)
 	if err != nil {
 		return fmt.Errorf("today: %w", err)

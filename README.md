@@ -293,7 +293,7 @@ spooler and must not set `role` to `"writer"`.
 | `sessions.fallback_project` | no | `ideas` | Slug for session work that matches no repo or context. Its bullets are written `- IDEA: …` with no wikilink. One slug of letters, digits, `.`, `_`, `-`. |
 | `sessions.fallback_bucket` | no | empty | Heading for fallback bullets. Empty uses the bucket of the root containing the session's cwd, else the first root's bucket. |
 | `sessions.ignore_globs` | no | none | Extra edited-path patterns that never count as session work. `~` is expanded. |
-| `contexts` | no | none | `{ path, project, bucket }` tables for folders that are not git repos but always mean one project. The longest matching path wins. `path` must be an existing directory and unique. `project` is one name and may use `{name}`, the first folder under `path`. `bucket` is required. |
+| `contexts` | no | none | `{ path, project, bucket }` tables for folders that are not git repos but always mean one project. The longest matching path wins. `path` must be an existing directory and unique. `project` is one name and may use `{name}`, the first folder under `path`. `bucket` is required. A context inside a git repo wins over that repo, so a notes folder in a vault that is itself a repo still maps to its own project. |
 
 `[sessions]` and `[[contexts]]` are accepted and validated now. `sync` starts
 reading session transcripts in a later release; until then they have no effect.

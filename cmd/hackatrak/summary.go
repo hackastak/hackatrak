@@ -40,6 +40,7 @@ func runSummary(cmd *cobra.Command, week, asJSON bool) error {
 	if err != nil {
 		return err
 	}
+	days = labelIdeas(days, state.cfg.Sessions.FallbackProject)
 	summarizer, err := summarize.FromConfig(state.cfg)
 	if err != nil {
 		return fmt.Errorf("summary: %w", err)
