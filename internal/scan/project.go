@@ -260,3 +260,15 @@ func resolveExistingPrefix(path string) string {
 	}
 	return path
 }
+
+// CanonicalPath returns path made absolute with its longest existing prefix
+// symlink-resolved, the form every resolver in this package matches on.
+func CanonicalPath(path string) (string, error) {
+	return canonicalPath(path)
+}
+
+// PathWithin reports whether path is root or sits under it. Both should be
+// canonical. Matching is on path boundaries, so /a/b is not within /a/bc.
+func PathWithin(root, path string) bool {
+	return pathWithin(root, path)
+}

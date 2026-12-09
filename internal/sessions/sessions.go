@@ -8,8 +8,8 @@
 // Parsed.Skipped and parsing continues. Only a read error from the
 // underlying reader is returned as an error.
 //
-// This package only parses. Deciding which project a session-day belongs to,
-// storing it, and summarizing it happen elsewhere.
+// Resolver decides which projects a session-day belongs to. Storing and
+// summarizing session-days happen elsewhere.
 package sessions
 
 import (

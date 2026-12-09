@@ -155,7 +155,7 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 			if err := upsertPresence(db, row, summary.Ticket); err != nil {
 				return nil, fmt.Errorf("sync: %w", err)
 			}
-			text := formatBullet(project.Slug, cfg.NoteLinks, summary)
+			text := formatBullet(project.Slug, bulletStyleFor(cfg), summary)
 			if text == "" {
 				continue
 			}
@@ -315,14 +315,30 @@ func upsertPresence(db *store.DB, row derive.DayPresence, ticket string) error {
 	return err
 }
 
+// bulletStyle is what formatBullet needs from config: note_links and the
+// session fallback slug, whose bullets are labeled IDEA instead of linked.
+type bulletStyle struct {
+	Links map[string]string
+	Idea  string
+}
+
+func bulletStyleFor(cfg config.Config) bulletStyle {
+	return bulletStyle{Links: cfg.NoteLinks, Idea: cfg.Sessions.FallbackProject}
+}
+
 // formatBullet builds a weekly-note bullet. A slug mapped in links points at
-// that note and keeps the folder name as the alias: [[note|slug]].
-func formatBullet(slug string, links map[string]string, summary summarize.Summary) string {
+// that note and keeps the folder name as the alias: [[note|slug]]. The
+// fallback slug is written as a plain "IDEA" label; note_links is not
+// consulted for it, and Splice still marks it with the slug.
+func formatBullet(slug string, style bulletStyle, summary summarize.Summary) string {
 	line := strings.TrimSpace(summary.Line)
 	if slug == "" || line == "" {
 		return ""
 	}
-	link := wikilink(slug, links)
+	link := ideaLabel
+	if style.Idea == "" || slug != style.Idea {
+		link = wikilink(slug, style.Links)
+	}
 	if summary.Ticket != "" {
 		return fmt.Sprintf("- %s (%s): %s", link, summary.Ticket, line)
 	}
