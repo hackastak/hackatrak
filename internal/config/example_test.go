@@ -37,6 +37,12 @@ func TestExampleDocumentsEveryField(t *testing.T) {
 		{"roots"},
 		{"git", "author_emails"},
 		{"note_links"},
+		{"sessions", "enabled"},
+		{"sessions", "claude_dir"},
+		{"sessions", "pi_dir"},
+		{"sessions", "fallback_project"},
+		{"sessions", "fallback_bucket"},
+		{"sessions", "ignore_globs"},
 	}
 	for _, key := range defined {
 		if !md.IsDefined(key...) {
@@ -66,6 +72,12 @@ func TestExampleDocumentsEveryField(t *testing.T) {
 		"path",
 		"bucket",
 		"author_emails",
+		"claude_dir",
+		"pi_dir",
+		"fallback_project",
+		"fallback_bucket",
+		"ignore_globs",
+		"contexts",
 	} {
 		if !commentMentions(text, field) {
 			t.Errorf("example has no comment documenting %q", field)

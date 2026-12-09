@@ -148,6 +148,14 @@ func expandConfig(cfg Config) (Config, error) {
 			links[slug] = note
 		}
 	}
+	sessions, err := prepareSessions(cfg.Sessions)
+	if err != nil {
+		return Config{}, err
+	}
+	contexts, err := prepareContexts(cfg.Contexts)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		VaultPath:     vault,
 		WeeklyGlob:    cfg.WeeklyGlob,
@@ -161,6 +169,8 @@ func expandConfig(cfg Config) (Config, error) {
 		ExcludeGlobs:  globs,
 		Summarizer:    cfg.Summarizer,
 		NoteLinks:     links,
+		Sessions:      sessions,
+		Contexts:      contexts,
 	}, nil
 }
 

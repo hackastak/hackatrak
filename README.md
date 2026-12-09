@@ -287,6 +287,16 @@ spooler and must not set `role` to `"writer"`.
 | `roots[].bucket` | yes | none | Weekly-note heading for that path prefix. |
 | `git.author_emails` | no | none | Commits by other addresses are ignored. An empty list records no commits. |
 | `note_links` | no | none | Table of project folder name → vault note name. A mapped project's bullets link `[[note\|folder]]`. An unmapped project links `[[folder]]`. A note name may be a vault path but must not contain `\|`, `#`, `^`, `[[`, `]]`, or a newline. |
+| `sessions.enabled` | no | `true` | Read AI-session transcripts as a work source. |
+| `sessions.claude_dir` | no | `~/.claude/projects` | Claude Code transcripts. A missing directory is skipped, not an error. Must be absolute or start with `~/`. |
+| `sessions.pi_dir` | no | `~/.pi/agent/sessions` | Pi transcripts. Same rules as `claude_dir`. |
+| `sessions.fallback_project` | no | `ideas` | Slug for session work that matches no repo or context. Its bullets are written `- IDEA: …` with no wikilink. One slug of letters, digits, `.`, `_`, `-`. |
+| `sessions.fallback_bucket` | no | empty | Heading for fallback bullets. Empty uses the bucket of the root containing the session's cwd, else the first root's bucket. |
+| `sessions.ignore_globs` | no | none | Extra edited-path patterns that never count as session work. `~` is expanded. |
+| `contexts` | no | none | `{ path, project, bucket }` tables for folders that are not git repos but always mean one project. The longest matching path wins. `path` must be an existing directory and unique. `project` is one name and may use `{name}`, the first folder under `path`. `bucket` is required. |
+
+`[sessions]` and `[[contexts]]` are accepted and validated now. `sync` starts
+reading session transcripts in a later release; until then they have no effect.
 
 Built-in mtime excludes, always on, are `.git/`, build-output directories
 (`node_modules`, `vendor`, `dist`, `build`, `target`, `coverage`, `.next`,

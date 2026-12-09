@@ -62,6 +62,10 @@ type Config struct {
 	TicketRegex   string     `toml:"ticket_regex"`
 	ExcludeGlobs  []string   `toml:"exclude_globs"`
 	Summarizer    Summarizer `toml:"summarizer"`
+	// Sessions configures AI-session transcripts as a work source.
+	Sessions Sessions `toml:"sessions"`
+	// Contexts map non-repo path prefixes (e.g. notes folders) to projects.
+	Contexts []Context `toml:"contexts"`
 	// NoteLinks maps a project folder name (the wikilink slug) to the vault
 	// note its bullets link to. An unmapped slug links to itself.
 	NoteLinks map[string]string `toml:"note_links"`
