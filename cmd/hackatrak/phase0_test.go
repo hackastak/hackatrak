@@ -133,8 +133,8 @@ func assertFullSchema(t *testing.T, path string) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 1 {
-		t.Fatalf("user_version = %d, want 1", version)
+	if version != 2 {
+		t.Fatalf("user_version = %d, want 2", version)
 	}
 
 	tables := queryStrings(t, db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
@@ -148,6 +148,7 @@ func assertFullSchema(t *testing.T, path string) {
 		"events": {
 			"id", "kind", "hash", "repo_path", "project_slug", "occurred_at",
 			"branch", "subject", "body", "file_count", "file_sample",
+			"tool", "models", "session_id", "bucket",
 		},
 		"day_presence": {
 			"id", "project_slug", "day", "worked", "source", "branch", "ticket",
