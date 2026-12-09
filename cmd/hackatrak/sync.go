@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"log"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/hackastak/hackatrak/internal/config"
 	"github.com/hackastak/hackatrak/internal/scan"
+	"github.com/hackastak/hackatrak/internal/sessions"
 	"github.com/hackastak/hackatrak/internal/store"
 )
 
@@ -49,7 +51,7 @@ func runSync(cmd *cobra.Command, dryRun, verbose bool, date string) error {
 	} else {
 		logSync(cmd, verbose, "mode write")
 	}
-	collected, err := collectSync(state.cfg, state.db, when, dryRun)
+	collected, err := collectSync(state.cfg, state.db, when, dryRun, cmd.ErrOrStderr())
 	if err != nil {
 		return err
 	}
@@ -103,11 +105,12 @@ func logSync(cmd *cobra.Command, verbose bool, format string, args ...any) {
 }
 
 type syncCollect struct {
-	git   scan.GitCollect
-	files scan.FileCollect
+	git      scan.GitCollect
+	files    scan.FileCollect
+	sessions sessions.IngestResult
 }
 
-func collectSync(cfg config.Config, db *store.DB, when syncWhen, dryRun bool) (syncCollect, error) {
+func collectSync(cfg config.Config, db *store.DB, when syncWhen, dryRun bool, logw io.Writer) (syncCollect, error) {
 	var gitCollected scan.GitCollect
 	var err error
 	if when.until.IsZero() {
@@ -127,7 +130,32 @@ func collectSync(cfg config.Config, db *store.DB, when syncWhen, dryRun bool) (s
 	if err != nil {
 		return syncCollect{}, err
 	}
-	return syncCollect{git: gitCollected, files: filesCollected}, nil
+	ingested, err := ingestSessions(cfg, db, dryRun, logw)
+	if err != nil {
+		return syncCollect{}, err
+	}
+	return syncCollect{git: gitCollected, files: filesCollected, sessions: ingested}, nil
+}
+
+// ingestSessions stores changed AI-session transcripts. It is skipped when
+// sessions are disabled and in dry-run, because ingesting writes rows and
+// cursors. An unreadable transcript is logged to logw, not returned.
+func ingestSessions(cfg config.Config, db *store.DB, dryRun bool, logw io.Writer) (sessions.IngestResult, error) {
+	if dryRun || !cfg.Sessions.IsEnabled() {
+		return sessions.IngestResult{}, nil
+	}
+	resolver, err := sessions.NewResolver(cfg)
+	if err != nil {
+		return sessions.IngestResult{}, fmt.Errorf("sync: %w", err)
+	}
+	if logw == nil {
+		logw = io.Discard
+	}
+	result, err := sessions.Ingest(db, resolver, cfg.Sessions, time.Local, log.New(logw, "", 0))
+	if err != nil {
+		return sessions.IngestResult{}, fmt.Errorf("sync: %w", err)
+	}
+	return result, nil
 }
 
 func committedRepos(collected scan.GitCollect) []string {
@@ -160,6 +188,11 @@ func printCollect(w io.Writer, collected syncCollect, dryRun bool, wrote int) er
 		collected.files.Inserted+collected.files.Updated,
 	); err != nil {
 		return err
+	}
+	if s := collected.sessions; s.Read > 0 {
+		if _, err := fmt.Fprintf(w, "sync: recorded %d session rows from %d transcripts\n", s.Events, s.Read); err != nil {
+			return err
+		}
 	}
 	if wrote == 0 {
 		return nil

@@ -16,6 +16,8 @@ import (
 type Source string
 
 const (
+	// SourceSession means an AI coding session worked on the project.
+	SourceSession Source = "session"
 	// SourceCommit means the day has at least one commit.
 	SourceCommit Source = "commit"
 	// SourceFile means the day has file touches and no commits.

@@ -58,6 +58,27 @@ func (db *DB) ReplaceSessionEvents(transcript string, events []Event) error {
 	return nil
 }
 
+// EventsByKind returns every event of one kind, oldest first.
+func (db *DB) EventsByKind(kind Kind) ([]Event, error) {
+	rows, err := db.sql.Query(eventSelect+` WHERE kind = ? ORDER BY occurred_at, id`, string(kind))
+	if err != nil {
+		return nil, fmt.Errorf("events by kind %s: %w", kind, err)
+	}
+	defer rows.Close()
+	var events []Event
+	for rows.Next() {
+		event, err := scanEvent(rows)
+		if err != nil {
+			return nil, fmt.Errorf("events by kind %s: %w", kind, err)
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("events by kind %s: %w", kind, err)
+	}
+	return events, nil
+}
+
 const upsertSessionSQL = `
 	INSERT INTO events (
 		kind, hash, repo_path, project_slug, occurred_at,

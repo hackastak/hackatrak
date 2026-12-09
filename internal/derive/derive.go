@@ -1,12 +1,13 @@
 // Package derive collapses events into per-project, per-day presence.
 //
 // Grouping is binary: one row per project per local calendar day, not a
-// session or a duration. Git is the primary signal. A file-touch only
-// supplies the source when that day has no commit.
+// duration. The source follows the priority session > commit > file; lower
+// sources still contribute what they know (commit hashes, file presence).
 package derive
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +19,9 @@ import (
 type Source string
 
 const (
+	// SourceSession means an AI coding session worked on the project that
+	// day. Commits and file touches on that day are still recorded.
+	SourceSession Source = "session"
 	// SourceCommit means the day has at least one commit. File touches on
 	// that day still contribute the file count and sample.
 	SourceCommit Source = "commit"
@@ -56,15 +60,29 @@ type fileBit struct {
 	sample string
 }
 
-type group struct {
-	commits []commitBit
-	files   []fileBit
+type sessionBit struct {
+	hash   string
+	branch string
+	count  int
+	body   string
 }
+
+type group struct {
+	commits  []commitBit
+	files    []fileBit
+	sessions []sessionBit
+}
+
+// maxSessionSample caps the file names a session-only day reports.
+const maxSessionSample = 5
 
 // FromEvents groups events into one DayPresence per (project, local date).
 //
 // loc nil means time.Local, the same day boundary the file scan uses.
-// A commit day uses source commit and the branch of the latest kept commit.
+// A day with a session event uses source session; otherwise a commit day
+// uses source commit. The branch is the latest kept commit's, else the last
+// non-empty session branch. File count and sample come from file touches;
+// a day with none falls back to the sessions' edited files.
 // A repeated hash keeps the earliest event, so a later duplicate does not
 // move the branch or the commit list. File count is the sum of file-touch
 // counts; the sample is the latest file-touch's sample.
@@ -92,6 +110,10 @@ func FromEvents(events []store.Event, loc *time.Location) ([]DayPresence, error)
 		case store.KindCommit:
 			if strings.TrimSpace(event.Hash) == "" {
 				return nil, fmt.Errorf("derive presence: event %d: commit hash is required", i)
+			}
+		case store.KindSession:
+			if strings.TrimSpace(event.Hash) == "" {
+				return nil, fmt.Errorf("derive presence: event %d: session hash is required", i)
 			}
 		case store.KindFileTouch:
 		default:
@@ -140,15 +162,32 @@ func (g *group) add(index int, event store.Event) {
 			count:  event.FileCount,
 			sample: event.FileSample,
 		})
+	case store.KindSession:
+		g.sessions = append(g.sessions, sessionBit{
+			hash:   event.Hash,
+			branch: event.Branch,
+			count:  event.FileCount,
+			body:   event.Body,
+		})
 	}
 }
 
 func (g *group) row(key groupKey) DayPresence {
 	hashes, branch := keptCommits(g.commits)
 	count, sample := filePresence(g.files)
+	sessions := uniqueSessions(g.sessions)
+	if len(g.files) == 0 {
+		count, sample = sessionFiles(sessions)
+	}
 	source := SourceFile
-	if len(hashes) > 0 {
+	switch {
+	case len(sessions) > 0:
+		source = SourceSession
+	case len(hashes) > 0:
 		source = SourceCommit
+	}
+	if branch == "" {
+		branch = sessionBranch(sessions)
 	}
 	return DayPresence{
 		ProjectSlug:  key.slug,
@@ -203,4 +242,51 @@ func filePresence(files []fileBit) (int, string) {
 		}
 	}
 	return count, latest.sample
+}
+
+// uniqueSessions drops repeated hashes, keeping the first in input order.
+func uniqueSessions(sessions []sessionBit) []sessionBit {
+	seen := make(map[string]struct{}, len(sessions))
+	out := make([]sessionBit, 0, len(sessions))
+	for _, s := range sessions {
+		if _, dup := seen[s.hash]; dup {
+			continue
+		}
+		seen[s.hash] = struct{}{}
+		out = append(out, s)
+	}
+	return out
+}
+
+func sessionBranch(sessions []sessionBit) string {
+	var branch string
+	for _, s := range sessions {
+		if s.branch != "" {
+			branch = s.branch
+		}
+	}
+	return branch
+}
+
+// sessionFiles sums the sessions' edit counts and samples the base names
+// of their edited paths (one per body line), first seen first.
+func sessionFiles(sessions []sessionBit) (int, string) {
+	count := 0
+	var names []string
+	seen := map[string]struct{}{}
+	for _, s := range sessions {
+		count += s.count
+		for _, path := range strings.Split(s.body, "\n") {
+			name := filepath.Base(strings.TrimSpace(path))
+			if strings.TrimSpace(path) == "" || len(names) >= maxSessionSample {
+				continue
+			}
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			names = append(names, name)
+		}
+	}
+	return count, strings.Join(names, ", ")
 }

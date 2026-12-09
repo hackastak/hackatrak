@@ -295,8 +295,12 @@ spooler and must not set `role` to `"writer"`.
 | `sessions.ignore_globs` | no | none | Extra edited-path patterns that never count as session work. `~` is expanded. |
 | `contexts` | no | none | `{ path, project, bucket }` tables for folders that are not git repos but always mean one project. The longest matching path wins. `path` must be an existing directory and unique. `project` is one name and may use `{name}`, the first folder under `path`. `bucket` is required. A context inside a git repo wins over that repo, so a notes folder in a vault that is itself a repo still maps to its own project. |
 
-`[sessions]` and `[[contexts]]` are accepted and validated now. `sync` starts
-reading session transcripts in a later release; until then they have no effect.
+`sync` reads Claude Code and Pi transcripts that changed since the last run
+(not in `--dry-run`) and credits each session-day to the projects it edited,
+else its cwd's repo or context, else `fallback_project`. A project-day's
+`source` is `session`, `commit`, or `file`, in that priority; a session day
+still records its commit hashes. Summaries from session prompts come in a
+later release; until then a session day is summarized from its edited files.
 
 Built-in mtime excludes, always on, are `.git/`, build-output directories
 (`node_modules`, `vendor`, `dist`, `build`, `target`, `coverage`, `.next`,

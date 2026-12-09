@@ -12,6 +12,8 @@ import (
 type PresenceSource string
 
 const (
+	// PresenceSession means an AI coding session worked on the project.
+	PresenceSession PresenceSource = "session"
 	// PresenceCommit means the day has at least one commit.
 	PresenceCommit PresenceSource = "commit"
 	// PresenceFile means the day has file touches and no commits.
@@ -188,7 +190,7 @@ func normalizeDayPresence(row DayPresence) (DayPresence, error) {
 		return DayPresence{}, err
 	}
 	switch row.Source {
-	case PresenceCommit, PresenceFile:
+	case PresenceSession, PresenceCommit, PresenceFile:
 	default:
 		return DayPresence{}, fmt.Errorf("source %q is not supported", row.Source)
 	}

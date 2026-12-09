@@ -106,13 +106,87 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 	if err != nil {
 		return nil, fmt.Errorf("sync: %w", err)
 	}
+	groups, err := projectGroups(cfg, db, logger, keep)
+	if err != nil {
+		return nil, err
+	}
+	own := ownBuckets(cfg)
+	var bullets []noteBullet
+	for _, g := range groups {
+		if _, ok := own[g.Bucket]; !ok {
+			continue
+		}
+		rows, err := derive.FromEvents(g.Events, now.Location())
+		if err != nil {
+			return nil, fmt.Errorf("sync: %w", err)
+		}
+		for _, row := range rows {
+			if row.Day != now.Format("2006-01-02") || !row.Worked {
+				continue
+			}
+			summary, err := summarizer.Summarize(summaryDay(row, g.Events))
+			if err != nil {
+				return nil, fmt.Errorf("sync: summarize %s: %w", g.Slug, err)
+			}
+			if err := upsertPresence(db, row, summary.Ticket); err != nil {
+				return nil, fmt.Errorf("sync: %w", err)
+			}
+			text := formatBullet(g.Slug, bulletStyleFor(cfg), summary)
+			if text == "" {
+				continue
+			}
+			bullets = append(bullets, noteBullet{
+				Day:    row.Day,
+				Bucket: g.Bucket,
+				Slug:   g.Slug,
+				Ticket: summary.Ticket,
+				Text:   text,
+			})
+		}
+	}
+	sort.Slice(bullets, func(i, j int) bool {
+		if bullets[i].Day != bullets[j].Day {
+			return bullets[i].Day < bullets[j].Day
+		}
+		if bullets[i].Bucket != bullets[j].Bucket {
+			return bullets[i].Bucket < bullets[j].Bucket
+		}
+		return bullets[i].Slug < bullets[j].Slug
+	})
+	return bullets, nil
+}
+
+// projectGroup is every kept event for one project in one bucket.
+type projectGroup struct {
+	Slug   string
+	Bucket string
+	Events []store.Event
+}
+
+// projectGroups collects kept events per (slug, bucket): git and file
+// events from each activity path, plus session events, which carry their
+// own slug and bucket. A session and a repo that resolve to the same
+// project land in one group, so derive sees them together. Groups come
+// back sorted by bucket, then slug.
+func projectGroups(cfg config.Config, db *store.DB, logger *log.Logger, keep func(time.Time) bool) ([]projectGroup, error) {
+	index := map[string]int{}
+	var groups []projectGroup
+	add := func(slug, bucket string, events []store.Event) {
+		key := bucket + "\x00" + slug
+		i, ok := index[key]
+		if !ok {
+			i = len(groups)
+			index[key] = i
+			groups = append(groups, projectGroup{Slug: slug, Bucket: bucket})
+		}
+		groups[i].Events = append(groups[i].Events, events...)
+	}
+
 	paths, err := activityPaths(cfg)
 	if err != nil {
 		return nil, err
 	}
 	roots := rootPaths(cfg)
-	own := ownBuckets(cfg)
-	var bullets []noteBullet
 	for _, path := range paths {
 		events, err := db.EventsByRepo(path)
 		if err != nil {
@@ -136,48 +210,24 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 		if err != nil {
 			return nil, fmt.Errorf("sync: bucket %s: %w", path, err)
 		}
-		if _, ok := own[bucket]; !ok {
-			continue
-		}
-		filled := withSlug(selected, project.Slug)
-		rows, err := derive.FromEvents(filled, now.Location())
-		if err != nil {
-			return nil, fmt.Errorf("sync: %w", err)
-		}
-		for _, row := range rows {
-			if row.Day != now.Format("2006-01-02") || !row.Worked {
-				continue
-			}
-			summary, err := summarizer.Summarize(summaryDay(row, filled))
-			if err != nil {
-				return nil, fmt.Errorf("sync: summarize %s: %w", project.Slug, err)
-			}
-			if err := upsertPresence(db, row, summary.Ticket); err != nil {
-				return nil, fmt.Errorf("sync: %w", err)
-			}
-			text := formatBullet(project.Slug, bulletStyleFor(cfg), summary)
-			if text == "" {
-				continue
-			}
-			bullets = append(bullets, noteBullet{
-				Day:    row.Day,
-				Bucket: bucket,
-				Slug:   project.Slug,
-				Ticket: summary.Ticket,
-				Text:   text,
-			})
-		}
+		add(project.Slug, bucket, withSlug(selected, project.Slug))
 	}
-	sort.Slice(bullets, func(i, j int) bool {
-		if bullets[i].Day != bullets[j].Day {
-			return bullets[i].Day < bullets[j].Day
+
+	sessionEvents, err := db.EventsByKind(store.KindSession)
+	if err != nil {
+		return nil, fmt.Errorf("sync: %w", err)
+	}
+	for _, event := range eventsKept(sessionEvents, keep) {
+		add(event.ProjectSlug, event.Bucket, []store.Event{event})
+	}
+
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].Bucket != groups[j].Bucket {
+			return groups[i].Bucket < groups[j].Bucket
 		}
-		if bullets[i].Bucket != bullets[j].Bucket {
-			return bullets[i].Bucket < bullets[j].Bucket
-		}
-		return bullets[i].Slug < bullets[j].Slug
+		return groups[i].Slug < groups[j].Slug
 	})
-	return bullets, nil
+	return groups, nil
 }
 
 func activityPaths(cfg config.Config) ([]string, error) {
@@ -298,7 +348,10 @@ func summaryDay(row derive.DayPresence, events []store.Event) summarize.Day {
 
 func upsertPresence(db *store.DB, row derive.DayPresence, ticket string) error {
 	source := store.PresenceFile
-	if row.Source == derive.SourceCommit {
+	switch row.Source {
+	case derive.SourceSession:
+		source = store.PresenceSession
+	case derive.SourceCommit:
 		source = store.PresenceCommit
 	}
 	_, err := db.UpsertDayPresence(store.DayPresence{
