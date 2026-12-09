@@ -171,6 +171,27 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+func TestResolveRootUnderTempBeatsTempRule(t *testing.T) {
+	f := newResolveFixture(t)
+	repo := filepath.Join(f.tmp, "work", "repo-t")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := f.config()
+	cfg.Roots = append(cfg.Roots, config.Root{Path: filepath.Join(f.tmp, "work"), Bucket: "Scratch"})
+	r := f.resolver(cfg)
+
+	edit := filepath.Join(repo, "x.go")
+	got := r.Resolve(SessionDay{CWD: repo, Edited: []string{edit}})
+	want := []Assignment{{Slug: "repo-t", Bucket: "Scratch", Edited: []string{edit}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Resolve(root under temp) = %+v, want %+v", got, want)
+	}
+	if got := r.Resolve(SessionDay{CWD: filepath.Join(f.tmp, "elsewhere")}); got != nil {
+		t.Errorf("Resolve(temp outside roots) = %+v, want nil", got)
+	}
+}
+
 func TestResolveFallbackBucket(t *testing.T) {
 	f := newResolveFixture(t)
 	cfg := f.config()

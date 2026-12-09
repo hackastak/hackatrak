@@ -127,6 +127,8 @@ func (q *Query) commits(hashes []string) ([]Commit, error) {
 
 func sourceFrom(source store.PresenceSource) (Source, error) {
 	switch source {
+	case store.PresenceSession:
+		return SourceSession, nil
 	case store.PresenceCommit:
 		return SourceCommit, nil
 	case store.PresenceFile:

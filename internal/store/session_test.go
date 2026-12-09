@@ -184,3 +184,27 @@ func TestOpenMigratesV1ToV2KeepingData(t *testing.T) {
 		t.Fatalf("EventByHash(missing) = %v", err)
 	}
 }
+
+func TestEventsByKindReturnsOnlyThatKind(t *testing.T) {
+	db := openTestDB(t)
+	if _, err := db.InsertEvent(Event{Kind: KindCommit, Hash: "abc", RepoPath: "/r", OccurredAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ReplaceSessionEvents("/t/s1.jsonl", []Event{sessionEvent("/t/s1.jsonl", "repo", "x")}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.EventsByKind(KindSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Kind != KindSession {
+		t.Fatalf("EventsByKind(session) = %+v", got)
+	}
+}
+
+func TestDayPresenceAcceptsSessionSource(t *testing.T) {
+	db := openTestDB(t)
+	if _, err := db.UpsertDayPresence(DayPresence{ProjectSlug: "repo", Day: "2026-12-08", Worked: true, Source: PresenceSession}); err != nil {
+		t.Fatalf("UpsertDayPresence(session) error = %v", err)
+	}
+}

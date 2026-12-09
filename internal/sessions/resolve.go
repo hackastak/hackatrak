@@ -31,6 +31,7 @@ type Resolver struct {
 	ignoredDirs     []string
 	ignoreGlobs     []string
 	tempDirs        []string
+	rootDirs        []string
 	fallbackProject string
 	fallbackBucket  string
 }
@@ -76,7 +77,12 @@ func newResolver(cfg config.Config, home string, temps []string) *Resolver {
 		}
 	}
 	r.tempDirs = canonicalAll(temps)
-	ignored := append([]string{filepath.Join(home, ".claude"), filepath.Join(home, ".pi")}, temps...)
+	rootPaths := make([]string, 0, len(cfg.Roots))
+	for _, root := range cfg.Roots {
+		rootPaths = append(rootPaths, root.Path)
+	}
+	r.rootDirs = canonicalAll(rootPaths)
+	ignored := []string{filepath.Join(home, ".claude"), filepath.Join(home, ".pi")}
 	weeklyDir, weeklyGlob := weeklyIgnore(cfg.VaultPath, cfg.WeeklyGlob)
 	if weeklyDir != "" {
 		ignored = append(ignored, weeklyDir)
@@ -140,14 +146,16 @@ func canonicalAll(paths []string) []string {
 // the repo. A git repo's bucket comes from roots.
 //
 // A session-day whose cwd is under a temp directory and whose edits resolve
-// to no project returns nil: headless runs are not idea work.
+// to no project returns nil: headless runs are not idea work. A configured
+// root beats the temp rule, so a root placed under a temp directory still
+// counts.
 func (r *Resolver) Resolve(day SessionDay) []Assignment {
 	if assigned := r.fromEdits(day.Edited); len(assigned) > 0 {
 		return assigned
 	}
 	cwd := strings.TrimSpace(day.CWD)
 	if cwd != "" && filepath.IsAbs(cwd) {
-		if r.underAny(cwd, r.tempDirs) {
+		if r.underTemp(cwd) {
 			return nil
 		}
 		if a, ok := r.resolvePath(cwd, true); ok {
@@ -262,7 +270,7 @@ func (r *Resolver) bucketOr(path string) string {
 
 // ignored reports whether an edited path never counts as session work.
 func (r *Resolver) ignored(path string) bool {
-	if r.underAny(path, r.ignoredDirs) {
+	if r.underAny(path, r.ignoredDirs) || r.underTemp(path) {
 		return true
 	}
 	canon, err := scan.CanonicalPath(path)
@@ -275,6 +283,12 @@ func (r *Resolver) ignored(path string) bool {
 		}
 	}
 	return false
+}
+
+// underTemp reports whether path is under a temp directory and not under
+// a configured root.
+func (r *Resolver) underTemp(path string) bool {
+	return r.underAny(path, r.tempDirs) && !r.underAny(path, r.rootDirs)
 }
 
 // underAny checks the path both as written and canonicalized, so /var/x and
