@@ -16,10 +16,15 @@ type Kind string
 const (
 	KindCommit    Kind = "commit"
 	KindFileTouch Kind = "file-touch"
+	// KindSession is one AI session's work on one project on one day.
+	// Write these with ReplaceSessionEvents, not InsertEvent.
+	KindSession Kind = "session"
 )
 
 // Event is one timestamped activity row. Hash is required for commits and
-// empty for file-touch events. OccurredAt is stored in UTC.
+// sessions and empty for file-touch events. OccurredAt is stored in UTC.
+// Tool, Models (comma-joined), SessionID, and Bucket are set only for
+// session events.
 type Event struct {
 	ID          int64
 	Kind        Kind
@@ -32,6 +37,10 @@ type Event struct {
 	Body        string
 	FileCount   int
 	FileSample  string
+	Tool        string
+	Models      string
+	SessionID   string
+	Bucket      string
 }
 
 // DeleteFileTouch removes one file-touch row. A missing id returns
@@ -106,8 +115,13 @@ func (db *DB) UpdateFileTouch(id int64, occurredAt time.Time, fileCount int, fil
 	return updated, nil
 }
 
-// InsertEvent stores a new event. A repeated commit hash returns ErrDuplicate.
+// InsertEvent stores a new commit or file-touch event. A repeated commit
+// hash returns ErrDuplicate. Session events are rejected; they are written
+// with ReplaceSessionEvents.
 func (db *DB) InsertEvent(e Event) (Event, error) {
+	if e.Kind == KindSession {
+		return Event{}, fmt.Errorf("insert event: session events are written with ReplaceSessionEvents")
+	}
 	if err := validateEvent(e); err != nil {
 		return Event{}, fmt.Errorf("insert event: %w", err)
 	}
@@ -122,8 +136,9 @@ func (db *DB) InsertEvent(e Event) (Event, error) {
 	res, err := db.sql.Exec(`
 		INSERT INTO events (
 			kind, hash, repo_path, project_slug, occurred_at,
-			branch, subject, body, file_count, file_sample
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			branch, subject, body, file_count, file_sample,
+			tool, models, session_id, bucket
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		string(stored.Kind),
 		hash,
 		stored.RepoPath,
@@ -134,6 +149,10 @@ func (db *DB) InsertEvent(e Event) (Event, error) {
 		stored.Body,
 		stored.FileCount,
 		stored.FileSample,
+		stored.Tool,
+		stored.Models,
+		stored.SessionID,
+		stored.Bucket,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -192,7 +211,8 @@ func (db *DB) EventsByRepo(repoPath string) ([]Event, error) {
 
 const eventSelect = `
 	SELECT id, kind, hash, repo_path, project_slug, occurred_at,
-		branch, subject, body, file_count, file_sample
+		branch, subject, body, file_count, file_sample,
+		tool, models, session_id, bucket
 	FROM events`
 
 type rowScanner interface {
@@ -230,6 +250,10 @@ func scanEvent(row rowScanner) (Event, error) {
 		&event.Body,
 		&event.FileCount,
 		&event.FileSample,
+		&event.Tool,
+		&event.Models,
+		&event.SessionID,
+		&event.Bucket,
 	)
 	if err != nil {
 		return Event{}, err
@@ -253,6 +277,13 @@ func validateEvent(e Event) error {
 	case KindFileTouch:
 		if e.Hash != "" {
 			return fmt.Errorf("file-touch event must not have a commit hash")
+		}
+	case KindSession:
+		if e.Hash == "" {
+			return fmt.Errorf("session hash is required")
+		}
+		if e.Tool == "" || e.SessionID == "" || e.ProjectSlug == "" {
+			return fmt.Errorf("session tool, session id, and project slug are required")
 		}
 	default:
 		return fmt.Errorf("kind %q is not supported", e.Kind)

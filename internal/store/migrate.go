@@ -5,8 +5,9 @@ import (
 	"fmt"
 )
 
-// schemaV1 is the version this binary knows how to create.
-const schemaV1 = 1
+// schemaVersionLatest is the newest schema this binary knows. Open migrates
+// older databases up to it, one step at a time.
+const schemaVersionLatest = 2
 
 const schemaV1SQL = `
 CREATE TABLE projects (
@@ -55,32 +56,51 @@ CREATE TABLE sync_state (
 );
 `
 
+// schemaV2SQL adds session events to the shared events stream. Existing rows
+// get empty strings, which mean "not a session" (git or file events).
+const schemaV2SQL = `
+ALTER TABLE events ADD COLUMN tool TEXT NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN models TEXT NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN bucket TEXT NOT NULL DEFAULT '';
+`
+
+// migrations[i] takes a database from version i to i+1.
+var migrations = []string{schemaV1SQL, schemaV2SQL}
+
 func migrate(sqlDB *sql.DB) error {
 	version, err := schemaVersion(sqlDB)
 	if err != nil {
 		return err
 	}
-	if version == schemaV1 {
-		return nil
+	if version > schemaVersionLatest {
+		return fmt.Errorf("schema v%d is newer than this binary (v%d)", version, schemaVersionLatest)
 	}
-	if version > schemaV1 {
-		return fmt.Errorf("schema v%d is newer than this binary (v%d)", version, schemaV1)
+	for ; version < schemaVersionLatest; version++ {
+		if err := applyMigration(sqlDB, version+1, migrations[version]); err != nil {
+			return err
+		}
 	}
+	return nil
+}
 
+// applyMigration runs one step and records its version in one transaction,
+// so a failed step leaves the database at the previous version.
+func applyMigration(sqlDB *sql.DB, to int, stmts string) error {
 	tx, err := sqlDB.Begin()
 	if err != nil {
-		return fmt.Errorf("begin migration: %w", err)
+		return fmt.Errorf("begin migration v%d: %w", to, err)
 	}
-	if _, err := tx.Exec(schemaV1SQL); err != nil {
+	if _, err := tx.Exec(stmts); err != nil {
 		_ = tx.Rollback()
-		return fmt.Errorf("apply schema v1: %w", err)
+		return fmt.Errorf("apply schema v%d: %w", to, err)
 	}
-	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", schemaV1)); err != nil {
+	if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", to)); err != nil {
 		_ = tx.Rollback()
-		return fmt.Errorf("set schema version: %w", err)
+		return fmt.Errorf("set schema version v%d: %w", to, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit migration: %w", err)
+		return fmt.Errorf("commit migration v%d: %w", to, err)
 	}
 	return nil
 }

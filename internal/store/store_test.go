@@ -81,8 +81,8 @@ func TestOpenIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 1 {
-		t.Fatalf("schema version = %d, want 1", version)
+	if version != schemaVersionLatest {
+		t.Fatalf("schema version = %d, want %d", version, schemaVersionLatest)
 	}
 }
 
@@ -124,8 +124,8 @@ func TestOpenCreatesDBAndSchemaV1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 1 {
-		t.Fatalf("schema version = %d, want 1", version)
+	if version != schemaVersionLatest {
+		t.Fatalf("schema version = %d, want %d", version, schemaVersionLatest)
 	}
 
 	got, err := db.tableNames()
