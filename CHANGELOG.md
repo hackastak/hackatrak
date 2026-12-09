@@ -16,6 +16,9 @@ release (`v0.1.0`). Until then it all lives under _Unreleased_.
 
 ### Added
 
+- Config: `[sessions]` (`enabled`, `claude_dir`, `pi_dir`, `fallback_project`,
+  `fallback_bucket`, `ignore_globs`) and `[[contexts]]` path rules with a
+  `{name}` placeholder. Validated on load; not yet read by `sync`.
 - `hackatrak install` writes a per-user LaunchAgent
   (`~/Library/LaunchAgents/com.hackastak.hackatrak.plist`) that runs `sync`
   at 12:00 and 23:00 local time, then loads it with `launchctl bootstrap`

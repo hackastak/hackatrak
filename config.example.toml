@@ -58,6 +58,36 @@ summarizer = "mechanical"
 path = "~/Developer"
 bucket = "Hackastak"
 
+# sessions: AI coding sessions (Claude Code and Pi) as a work source.
+# enabled: read session transcripts. Omit this key to keep it on.
+# claude_dir / pi_dir: transcript directories. A missing directory is skipped.
+# fallback_project: slug for session work that matches no repo or context.
+#   Its bullets are written as "- IDEA: ..." with no wikilink.
+# fallback_bucket: heading for those bullets. Empty uses the bucket of the
+#   root containing the session's cwd, else the first root's bucket.
+# ignore_globs: extra edited-path patterns that never count as session work.
+[sessions]
+enabled = true
+claude_dir = "~/.claude/projects"
+pi_dir = "~/.pi/agent/sessions"
+fallback_project = "ideas"
+fallback_bucket = ""
+ignore_globs = []
+
+# contexts: path prefixes that are not git repos but always mean one project,
+# such as a notes folder. The longest matching prefix wins. path must be an
+# existing directory. project may use {name}: the first folder under path.
+# Uncomment and edit; a path that does not exist fails validation.
+# [[contexts]]
+# path = "~/notes/Projects"
+# project = "{name}"
+# bucket = "Hackastak"
+#
+# [[contexts]]
+# path = "~/notes/Areas/Blog"
+# project = "Blog"
+# bucket = "Hackastak"
+
 # note_links: project folder name -> vault note name. Bullets for a mapped
 # project link [[note|folder]] so they land on an existing note. An unmapped
 # project links [[folder]]. Must come after the top-level fields.

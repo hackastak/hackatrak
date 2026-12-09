@@ -61,6 +61,8 @@ func Validate(cfg Config) error {
 		errs = append(errs, &FieldError{Field: "summarizer", Msg: `must be "mechanical" or "ollama"`})
 	}
 	errs = append(errs, validateNoteLinks(cfg.NoteLinks)...)
+	errs = append(errs, validateSessions(cfg.Sessions)...)
+	errs = append(errs, validateContexts(cfg.Contexts)...)
 	return errors.Join(errs...)
 }
 
