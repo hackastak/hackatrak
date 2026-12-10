@@ -208,3 +208,38 @@ func TestDayPresenceAcceptsSessionSource(t *testing.T) {
 		t.Fatalf("UpsertDayPresence(session) error = %v", err)
 	}
 }
+
+func TestSessionFieldDecoders(t *testing.T) {
+	e := Event{Subject: "first\n\nsecond", Body: "/r/a.go\n/r/b.go", Models: "m1, m2"}
+	if got := e.SessionPrompts(); len(got) != 2 || got[0] != "first" || got[1] != "second" {
+		t.Errorf("SessionPrompts() = %q", got)
+	}
+	if got := e.SessionEdited(); len(got) != 2 || got[1] != "/r/b.go" {
+		t.Errorf("SessionEdited() = %q", got)
+	}
+	if got := e.SessionModels(); len(got) != 2 || got[1] != "m2" {
+		t.Errorf("SessionModels() = %q", got)
+	}
+	if got := (Event{}).SessionModels(); got == nil || len(got) != 0 {
+		t.Errorf("empty SessionModels() = %#v, want empty non-nil", got)
+	}
+}
+
+func TestSessionEventsBySlug(t *testing.T) {
+	db := openTestDB(t)
+	a := sessionEvent("/t/s1.jsonl", "repo", "x")
+	b := sessionEvent("/t/s1.jsonl", "other", "y")
+	if err := db.ReplaceSessionEvents("/t/s1.jsonl", []Event{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.SessionEventsBySlug("repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ProjectSlug != "repo" {
+		t.Fatalf("SessionEventsBySlug(repo) = %+v", got)
+	}
+	if _, err := db.SessionEventsBySlug(""); err == nil {
+		t.Fatal("SessionEventsBySlug(\"\") error = nil")
+	}
+}

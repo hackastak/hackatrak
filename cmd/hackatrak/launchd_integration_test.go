@@ -88,7 +88,7 @@ func TestPhase8(t *testing.T) {
 		if body, err := os.ReadFile(agent.Stderr); err == nil {
 			stderrLog = string(body)
 		}
-		if strings.Contains(note, "<!-- ht:demo -->") && strings.Contains(stdoutLog, "sync:") {
+		if strings.Contains(note, "<!-- ht:demo -->") && strings.Contains(stdoutLog, "sync: wrote") {
 			break
 		}
 		time.Sleep(200 * time.Millisecond)

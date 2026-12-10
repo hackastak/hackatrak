@@ -38,7 +38,10 @@ func (m MechanicalSummarizer) Summarize(day Day) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	line := condenseSubjects(day.Commits)
+	line := condenseSessions(day.Sessions)
+	if line == "" {
+		line = condenseSubjects(day.Commits)
+	}
 	if line == "" {
 		line = fileFallback(day.FileCount, day.FileSample)
 	}

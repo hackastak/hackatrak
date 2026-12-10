@@ -299,8 +299,21 @@ spooler and must not set `role` to `"writer"`.
 (not in `--dry-run`) and credits each session-day to the projects it edited,
 else its cwd's repo or context, else `fallback_project`. A project-day's
 `source` is `session`, `commit`, or `file`, in that priority; a session day
-still records its commit hashes. Summaries from session prompts come in a
-later release; until then a session day is summarized from its edited files.
+still records its commit hashes.
+
+A session day is summarized from each session's first meaningful prompt:
+filler such as "can you" or "please" is dropped, the clause is cut at its
+first sentence and capped near 70 characters, and up to three sessions are
+joined with `; ` before `(+N more)`. A slash command with arguments is used
+as written; one with none defers to the next prompt. Days with no usable
+prompt fall back to commit subjects, then edited files. `ticket_regex` is
+tried on the branch, then prompts, then commits.
+
+Prompt text is redacted before it becomes a summary line: `sk-…`, `xai-…`,
+GitHub, Slack (`xox…`), and AWS (`AKIA…`) tokens, `Bearer` credentials, `name=value` pairs whose name ends in key, token, secret,
+or password, hex runs of 32+ characters, and long mixed-case base64 runs.
+Full prompts stay only in the local SQLite database; the weekly note and
+the spool only ever get the one-line summary.
 
 Built-in mtime excludes, always on, are `.git/`, build-output directories
 (`node_modules`, `vendor`, `dist`, `build`, `target`, `coverage`, `.next`,

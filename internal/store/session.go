@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 )
 
 // SessionHash is the stable identity of one session's work on one project
@@ -56,6 +57,51 @@ func (db *DB) ReplaceSessionEvents(transcript string, events []Event) error {
 		return fmt.Errorf("replace session events %s: %w", transcript, err)
 	}
 	return nil
+}
+
+// SessionPrompts returns a session event's prompts. Ingest stores them
+// joined with newlines in Subject; a prompt with its own newlines splits
+// into several lines, which keeps order. Empty lines are dropped.
+func (e Event) SessionPrompts() []string { return splitNonEmpty(e.Subject, "\n") }
+
+// SessionEdited returns a session event's edited-path sample from Body.
+func (e Event) SessionEdited() []string { return splitNonEmpty(e.Body, "\n") }
+
+// SessionModels returns a session event's models from the comma-joined Models.
+func (e Event) SessionModels() []string { return splitNonEmpty(e.Models, ",") }
+
+func splitNonEmpty(s, sep string) []string {
+	out := []string{}
+	for _, part := range strings.Split(s, sep) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// SessionEventsBySlug returns one project's session events, oldest first.
+func (db *DB) SessionEventsBySlug(slug string) ([]Event, error) {
+	if slug == "" {
+		return nil, fmt.Errorf("session events: project slug is required")
+	}
+	rows, err := db.sql.Query(eventSelect+` WHERE kind = ? AND project_slug = ? ORDER BY occurred_at, id`, string(KindSession), slug)
+	if err != nil {
+		return nil, fmt.Errorf("session events %s: %w", slug, err)
+	}
+	defer rows.Close()
+	var events []Event
+	for rows.Next() {
+		event, err := scanEvent(rows)
+		if err != nil {
+			return nil, fmt.Errorf("session events %s: %w", slug, err)
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("session events %s: %w", slug, err)
+	}
+	return events, nil
 }
 
 // EventsByKind returns every event of one kind, oldest first.

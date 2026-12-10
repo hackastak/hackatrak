@@ -144,6 +144,7 @@ func summaryInput(day query.ProjectDay) summarize.Day {
 	}
 	return summarize.Day{
 		Branch:     day.Branch,
+		Sessions:   summarizeQuerySessions(day.Sessions),
 		Commits:    commits,
 		FileCount:  day.FileCount,
 		FileSample: day.FileSample,

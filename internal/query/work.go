@@ -58,9 +58,10 @@ func (q *Query) workBetween(from, to, op string) ([]ProjectDay, error) {
 		return nil, nil
 	}
 
+	sessions := q.newSessionIndex()
 	days := make([]ProjectDay, 0, len(rows))
 	for _, row := range rows {
-		day, err := q.projectDay(row)
+		day, err := q.projectDay(row, sessions)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
@@ -75,7 +76,7 @@ func (q *Query) workBetween(from, to, op string) ([]ProjectDay, error) {
 	return days, nil
 }
 
-func (q *Query) projectDay(row store.DayPresence) (ProjectDay, error) {
+func (q *Query) projectDay(row store.DayPresence, index *sessionIndex) (ProjectDay, error) {
 	day, err := dateFrom(row.Day)
 	if err != nil {
 		return ProjectDay{}, err
@@ -88,6 +89,10 @@ func (q *Query) projectDay(row store.DayPresence) (ProjectDay, error) {
 	if err != nil {
 		return ProjectDay{}, err
 	}
+	sessions, err := index.on(row.ProjectSlug, row.Day)
+	if err != nil {
+		return ProjectDay{}, err
+	}
 	return ProjectDay{
 		Slug:       row.ProjectSlug,
 		Day:        day,
@@ -95,10 +100,55 @@ func (q *Query) projectDay(row store.DayPresence) (ProjectDay, error) {
 		Source:     source,
 		Branch:     row.Branch,
 		Ticket:     row.Ticket,
+		Sessions:   sessions,
 		Commits:    commits,
 		FileCount:  row.FileCount,
 		FileSample: row.FileSample,
 	}, nil
+}
+
+// sessionIndex lazily loads each slug's session events once and groups them
+// by local day, so a range of project-days reads each slug's history once.
+type sessionIndex struct {
+	q      *Query
+	bySlug map[string]map[string][]Session
+}
+
+func (q *Query) newSessionIndex() *sessionIndex {
+	return &sessionIndex{q: q, bySlug: map[string]map[string][]Session{}}
+}
+
+// on returns the slug's sessions on day (YYYY-MM-DD in q's location), in
+// stored order. None returns nil.
+func (ix *sessionIndex) on(slug, day string) ([]Session, error) {
+	days, ok := ix.bySlug[slug]
+	if !ok {
+		events, err := ix.q.db.SessionEventsBySlug(slug)
+		if err != nil {
+			return nil, err
+		}
+		loc := ix.q.loc
+		if loc == nil {
+			loc = time.Local
+		}
+		days = make(map[string][]Session)
+		for _, event := range events {
+			d := event.OccurredAt.In(loc).Format("2006-01-02")
+			days[d] = append(days[d], NewSession(event))
+		}
+		ix.bySlug[slug] = days
+	}
+	return days[day], nil
+}
+
+// NewSession decodes a stored session event.
+func NewSession(event store.Event) Session {
+	return Session{
+		Tool:    event.Tool,
+		Models:  event.SessionModels(),
+		Prompts: event.SessionPrompts(),
+		Edited:  event.SessionEdited(),
+	}
 }
 
 func (q *Query) commits(hashes []string) ([]Commit, error) {

@@ -14,13 +14,26 @@ type Commit struct {
 	Branch  string
 }
 
+// Session is one AI coding session's work on the project-day.
+// Prompts are cleaned user prompts, in order; they may contain secrets, so
+// a summarizer must redact anything it copies into a line. Edited is a
+// sample of edited paths.
+type Session struct {
+	Tool    string // claude-code | pi
+	Models  []string
+	Prompts []string
+	Edited  []string
+}
+
 // Day is one project-day's raw signals.
 //
-// Commits are in the order the caller recorded them, usually earliest first.
-// Branch is the day's branch, not a formatted prefix. FileCount and FileSample
-// are the presence fallback; a later summarizer reads them when Commits is empty.
+// Sessions and Commits are in the order the caller recorded them, usually
+// earliest first. Branch is the day's branch, not a formatted prefix.
+// FileCount and FileSample are the presence fallback; a summarizer reads
+// them when neither sessions nor commits yield a line.
 type Day struct {
 	Branch     string
+	Sessions   []Session
 	Commits    []Commit
 	FileCount  int
 	FileSample string

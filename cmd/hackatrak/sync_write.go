@@ -124,7 +124,7 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 			if row.Day != now.Format("2006-01-02") || !row.Worked {
 				continue
 			}
-			summary, err := summarizer.Summarize(summaryDay(row, g.Events))
+			summary, err := summarizer.Summarize(summaryDay(row, g.Events, now.Location()))
 			if err != nil {
 				return nil, fmt.Errorf("sync: summarize %s: %w", g.Slug, err)
 			}
@@ -320,7 +320,9 @@ func withSlug(events []store.Event, slug string) []store.Event {
 	return filled
 }
 
-func summaryDay(row derive.DayPresence, events []store.Event) summarize.Day {
+// summaryDay gathers a project-day's summarizer input: its commits by hash
+// and its session events on row.Day in loc, in stored order.
+func summaryDay(row derive.DayPresence, events []store.Event, loc *time.Location) summarize.Day {
 	byHash := make(map[string]store.Event, len(events))
 	for _, event := range events {
 		if event.Kind == store.KindCommit && event.Hash != "" {
@@ -331,6 +333,11 @@ func summaryDay(row derive.DayPresence, events []store.Event) summarize.Day {
 		Branch:     row.Branch,
 		FileCount:  row.FileCount,
 		FileSample: row.FileSample,
+	}
+	for _, event := range events {
+		if event.Kind == store.KindSession && event.OccurredAt.In(loc).Format("2006-01-02") == row.Day {
+			day.Sessions = append(day.Sessions, summarizeSession(event))
+		}
 	}
 	for _, hash := range row.CommitHashes {
 		event, ok := byHash[hash]

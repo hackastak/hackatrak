@@ -7,8 +7,9 @@ import (
 )
 
 // extractTicket returns the first ticket_regex match.
-// Branches are tried before commit messages: the day branch, then each
-// commit branch, then subjects, then bodies. Within a kind, caller order wins.
+// Branches are tried first, then session prompts, then commit messages: the
+// day branch, each commit branch, every prompt, subjects, then bodies.
+// Within a kind, caller order wins.
 // An empty pattern matches nothing. An invalid pattern is an error.
 // The returned id is the full match, with no parentheses.
 func extractTicket(pattern string, day Day) (string, error) {
@@ -33,6 +34,9 @@ func ticketSources(day Day) []string {
 	sources = append(sources, day.Branch)
 	for _, commit := range day.Commits {
 		sources = append(sources, commit.Branch)
+	}
+	for _, session := range day.Sessions {
+		sources = append(sources, session.Prompts...)
 	}
 	for _, commit := range day.Commits {
 		sources = append(sources, commit.Subject)
