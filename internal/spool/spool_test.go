@@ -96,3 +96,21 @@ func TestParseAllowsEmptyDays(t *testing.T) {
 		t.Errorf("Days = %#v", file.Days)
 	}
 }
+
+func TestParseDetails(t *testing.T) {
+	const head = `{"version":1,"account":"work","year":2026,"week":1,"days":[{"date":"2026-01-01","bucket":"Work","slug":"hackatrak","text":"- [[hackatrak]]: one","details":`
+
+	file, err := Parse([]byte(head + `["two","three"]}]}`))
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if got := file.Days[0].Details; len(got) != 2 || got[0] != "two" || got[1] != "three" {
+		t.Errorf("Details = %q", got)
+	}
+
+	for _, bad := range []string{`[""]`, `["a\nb"]`, `["x <!-- ht:other -->"]`} {
+		if _, err := Parse([]byte(head + bad + `}]}`)); err == nil {
+			t.Errorf("details %s accepted", bad)
+		}
+	}
+}

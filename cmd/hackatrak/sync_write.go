@@ -27,6 +27,8 @@ type noteBullet struct {
 	Slug   string
 	Ticket string
 	Text   string
+	// Details are nested bullets under Text.
+	Details []string
 }
 
 // writeOwnBuckets splices the writer role's note.
@@ -66,8 +68,9 @@ func writeOwnBuckets(cfg config.Config, db *store.DB, now time.Time, logw io.Wri
 		}
 		err = vault.WriteAtomic(path, func(note string) (string, error) {
 			return vault.Splice(note, bullet.Bucket, when, vault.Bullet{
-				Slug: bullet.Slug,
-				Text: bullet.Text,
+				Slug:    bullet.Slug,
+				Text:    bullet.Text,
+				Details: bullet.Details,
 			}, vault.SpliceOptions{
 				Missing: vault.CreateMissing,
 				Log:     logger,
@@ -136,11 +139,12 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 				continue
 			}
 			bullets = append(bullets, noteBullet{
-				Day:    row.Day,
-				Bucket: g.Bucket,
-				Slug:   g.Slug,
-				Ticket: summary.Ticket,
-				Text:   text,
+				Day:     row.Day,
+				Bucket:  g.Bucket,
+				Slug:    g.Slug,
+				Ticket:  summary.Ticket,
+				Text:    text,
+				Details: summary.Details,
 			})
 		}
 	}

@@ -130,7 +130,7 @@ func workLine(summarizer summarize.Summarizer, day query.ProjectDay) (string, er
 	if err != nil {
 		return "", err
 	}
-	return summary.Line, nil
+	return summary.Flat(), nil
 }
 
 func summaryInput(day query.ProjectDay) summarize.Day {

@@ -1,19 +1,14 @@
 package summarize
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
-const (
-	// maxSessionLines is how many sessions a line names before "+N more".
-	maxSessionLines = 3
-	// maxSessionRunes caps one session's clause before the ellipsis.
-	maxSessionRunes = 70
-)
+// maxSessionRunes caps one session's clause before the ellipsis.
+const maxSessionRunes = 70
 
 // fillerPrefixes are stripped, repeatedly, from the start of a prompt.
 var fillerPrefixes = []string{
@@ -27,11 +22,11 @@ var (
 	sentenceBreak = regexp.MustCompile(`\n|[.?!](?:\s|$)`)
 )
 
-// condenseSessions names up to three sessions by their first meaningful
-// prompt, joined with "; ", then " (+N more)". Each clause is redacted,
-// stripped of filler, cut at its first sentence, and capped near 70 runes.
-// Repeated clauses count once. No usable prompt in any session gives "".
-func condenseSessions(sessions []Session) string {
+// condenseSessions names every session by its first meaningful prompt, in
+// order. Each clause is redacted, stripped of filler, cut at its first
+// sentence, and capped near 70 runes. Repeated clauses count once. No usable
+// prompt in any session gives nil.
+func condenseSessions(sessions []Session) []string {
 	var lines []string
 	seen := map[string]struct{}{}
 	for _, s := range sessions {
@@ -46,13 +41,7 @@ func condenseSessions(sessions []Session) string {
 		seen[key] = struct{}{}
 		lines = append(lines, line)
 	}
-	if len(lines) == 0 {
-		return ""
-	}
-	if len(lines) <= maxSessionLines {
-		return strings.Join(lines, "; ")
-	}
-	return fmt.Sprintf("%s (+%d more)", strings.Join(lines[:maxSessionLines], "; "), len(lines)-maxSessionLines)
+	return lines
 }
 
 // sessionClause is one session's clause. A slash command with arguments is

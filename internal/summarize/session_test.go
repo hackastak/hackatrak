@@ -1,6 +1,7 @@
 package summarize
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -66,12 +67,12 @@ func TestMechanicalSessionLines(t *testing.T) {
 			want: "add the resolver; store session events",
 		},
 		{
-			name: "at most three sessions, then +N more",
+			name: "every session is kept",
 			day: Day{Sessions: []Session{
 				sessionWith("one"), sessionWith("two"), sessionWith("three"),
 				sessionWith("four"), sessionWith("five"),
 			}},
-			want: "one; two; three (+2 more)",
+			want: "one; two; three; four; five",
 		},
 		{
 			name: "repeated lines are counted once",
@@ -131,8 +132,8 @@ func TestMechanicalSessionLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Line != tt.want {
-				t.Errorf("Line = %q, want %q", got.Line, tt.want)
+			if got.Flat() != tt.want {
+				t.Errorf("Flat = %q, want %q", got.Flat(), tt.want)
 			}
 		})
 	}
@@ -211,5 +212,39 @@ func TestTicketPrecedenceWithSessions(t *testing.T) {
 				t.Errorf("Ticket = %q, want %q", got.Ticket, tt.want)
 			}
 		})
+	}
+}
+
+func TestMechanicalSplitsHeadlineFromDetails(t *testing.T) {
+	var s MechanicalSummarizer
+	got, err := s.Summarize(Day{Sessions: []Session{
+		sessionWith("Store session events"),
+		sessionWith("Add the resolver"),
+		sessionWith("Tidy the parser"),
+		sessionWith("Wire the spool"),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Line != "store session events" {
+		t.Errorf("Line = %q, want the first session", got.Line)
+	}
+	want := []string{"add the resolver", "tidy the parser", "wire the spool"}
+	if !reflect.DeepEqual(got.Details, want) {
+		t.Errorf("Details = %q, want %q", got.Details, want)
+	}
+	if strings.Contains(got.Flat(), "more)") {
+		t.Errorf("Flat = %q, nothing may be collapsed", got.Flat())
+	}
+}
+
+func TestMechanicalSingleItemHasNoDetails(t *testing.T) {
+	var s MechanicalSummarizer
+	got, err := s.Summarize(Day{Commits: []Commit{{Subject: "feat: add tracker"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Line != "add tracker" || len(got.Details) != 0 {
+		t.Errorf("got %+v, want Line only", got)
 	}
 }

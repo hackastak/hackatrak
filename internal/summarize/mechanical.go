@@ -1,14 +1,9 @@
 package summarize
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 )
-
-// maxSummaryRunes is the budget for a joined line before later subjects are
-// counted instead of appended. One subject is never cut mid-phrase.
-const maxSummaryRunes = 160
 
 // conventionalPrefix matches a conventional-commit type prefix. The remainder
 // has to be non-empty or the prefix stays — "fix:" alone is still a subject.
@@ -28,9 +23,9 @@ type MechanicalSummarizer struct {
 // period is removed so the clause can sit after a colon. Conventional type
 // prefixes are stripped. Merge commits and empty subjects are dropped.
 // A repeated subject, compared case-insensitively, keeps the first wording.
-// Subjects that would push the joined line past maxSummaryRunes are omitted
-// and counted as "(+N more)". When nothing usable remains, the line is the
-// file-touch fallback. Ticket is the first ticket_regex match, branch
+// Nothing is omitted: the first item is Line and the rest are Details, one
+// per nested bullet. When nothing usable remains, the line is the file-touch
+// fallback. Ticket is the first ticket_regex match, branch
 // before commit message, and empty when nothing matches. The input day is
 // not modified. An invalid TicketRegex is an error and returns a zero Summary.
 func (m MechanicalSummarizer) Summarize(day Day) (Summary, error) {
@@ -38,17 +33,17 @@ func (m MechanicalSummarizer) Summarize(day Day) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	line := condenseSessions(day.Sessions)
-	if line == "" {
-		line = condenseSubjects(day.Commits)
+	items := condenseSessions(day.Sessions)
+	if len(items) == 0 {
+		items = condenseSubjects(day.Commits)
 	}
-	if line == "" {
-		line = fileFallback(day.FileCount, day.FileSample)
+	if len(items) == 0 {
+		return Summary{Line: fileFallback(day.FileCount, day.FileSample), Ticket: ticket}, nil
 	}
-	return Summary{Line: line, Ticket: ticket}, nil
+	return Summary{Line: items[0], Details: items[1:], Ticket: ticket}, nil
 }
 
-func condenseSubjects(commits []Commit) string {
+func condenseSubjects(commits []Commit) []string {
 	kept := make([]string, 0, len(commits))
 	seen := make(map[string]struct{}, len(commits))
 	for _, commit := range commits {
@@ -63,24 +58,7 @@ func condenseSubjects(commits []Commit) string {
 		seen[key] = struct{}{}
 		kept = append(kept, subject)
 	}
-	if len(kept) == 0 {
-		return ""
-	}
-
-	line := kept[0]
-	used := 1
-	for _, subject := range kept[1:] {
-		next := line + "; " + subject
-		if len([]rune(next)) > maxSummaryRunes {
-			break
-		}
-		line = next
-		used++
-	}
-	if omitted := len(kept) - used; omitted > 0 {
-		line += fmt.Sprintf(" (+%d more)", omitted)
-	}
-	return line
+	return kept
 }
 
 func cleanSubject(raw string) (string, bool) {

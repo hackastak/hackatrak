@@ -88,7 +88,7 @@ func TestMechanicalSummarizerCondensesSubjects(t *testing.T) {
 				{Subject: letters(70, 'c')},
 				{Subject: "tail"},
 			},
-			want: letters(70, 'a') + "; " + letters(70, 'b') + " (+2 more)",
+			want: letters(70, 'a') + "; " + letters(70, 'b') + "; " + letters(70, 'c') + "; tail",
 		},
 		{
 			name: "keeps a single over-long subject intact",
@@ -96,7 +96,7 @@ func TestMechanicalSummarizerCondensesSubjects(t *testing.T) {
 				{Subject: letters(180, 'a')},
 				{Subject: "later"},
 			},
-			want: letters(180, 'a') + " (+1 more)",
+			want: letters(180, 'a') + "; later",
 		},
 		{
 			name: "nothing left after noise",
@@ -116,8 +116,8 @@ func TestMechanicalSummarizerCondensesSubjects(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Line != tt.want {
-				t.Fatalf("Line = %q, want %q", got.Line, tt.want)
+			if got.Flat() != tt.want {
+				t.Fatalf("Flat = %q, want %q", got.Flat(), tt.want)
 			}
 			if got.Ticket != "" {
 				t.Fatalf("Ticket = %q, want empty", got.Ticket)

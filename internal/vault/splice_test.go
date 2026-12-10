@@ -476,3 +476,95 @@ func countSlug(note, slug string) int {
 	}
 	return n
 }
+
+func TestSpliceDetails(t *testing.T) {
+	note := string(readFixture(t, "2026-W45.md"))
+	monday := time.Date(2026, 11, 2, 18, 0, 0, 0, mustChicago(t))
+	opt, _ := testLog(t)
+	marker := " <!-- ht:example-service -->"
+	detail := " <!-- ht-detail:example-service -->"
+
+	t.Run("writes details as nested marked bullets", func(t *testing.T) {
+		bullet := Bullet{
+			Slug:    "example-service",
+			Text:    "- [[example-service]]: store session events",
+			Details: []string{"add the resolver", "tidy the parser"},
+		}
+		got, err := Splice(note, "Work", monday, bullet, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "- [[example-service]]: store session events" + marker + "\n" +
+			"\t- add the resolver" + detail + "\n" +
+			"\t- tidy the parser" + detail
+		if !strings.Contains(got, want) {
+			t.Fatalf("note missing block\nwant:\n%s\ngot:\n%s", want, got)
+		}
+	})
+
+	t.Run("re-splicing replaces the old details without growing", func(t *testing.T) {
+		first, err := Splice(note, "Work", monday, Bullet{
+			Slug: "example-service", Text: "- [[example-service]]: one",
+			Details: []string{"two", "three", "four"},
+		}, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := Splice(first, "Work", monday, Bullet{
+			Slug: "example-service", Text: "- [[example-service]]: one",
+			Details: []string{"two"},
+		}, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(second, "three") || strings.Contains(second, "four") {
+			t.Fatalf("stale details left behind:\n%s", second)
+		}
+		if got := strings.Count(second, detail); got != 1 {
+			t.Fatalf("detail lines = %d, want 1", got)
+		}
+		if got := countSlug(second, "example-service"); got != 1 {
+			t.Fatalf("marked lines = %d, want only the header", got)
+		}
+		again, err := Splice(second, "Work", monday, Bullet{
+			Slug: "example-service", Text: "- [[example-service]]: one",
+			Details: []string{"two"},
+		}, opt)
+		if err != nil || again != second {
+			t.Fatalf("not idempotent: err=%v", err)
+		}
+	})
+
+	t.Run("no details drops the old nested bullets and keeps hand-written ones", func(t *testing.T) {
+		first, err := Splice(note, "Work", monday, Bullet{
+			Slug: "example-service", Text: "- [[example-service]]: one",
+			Details: []string{"two"},
+		}, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := Splice(first, "Work", monday, Bullet{
+			Slug: "example-service", Text: "- [[example-service]]: one",
+		}, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(second, detail) {
+			t.Fatal("old detail line survived")
+		}
+		if !strings.Contains(second, "\t- (PROJ-101): reviewed the retry logic") {
+			t.Fatal("hand-written nested line was removed")
+		}
+	})
+
+	t.Run("rejects multi-line or marked details", func(t *testing.T) {
+		for _, bad := range []string{"", "a\nb", "x <!-- ht:other -->"} {
+			_, err := Splice(note, "Work", monday, Bullet{
+				Slug: "example-service", Text: "- [[example-service]]: one", Details: []string{bad},
+			}, opt)
+			if err == nil {
+				t.Errorf("detail %q accepted", bad)
+			}
+		}
+	})
+}

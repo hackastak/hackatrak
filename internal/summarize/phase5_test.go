@@ -1,6 +1,7 @@
 package summarize
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -31,8 +32,8 @@ func TestPhase5(t *testing.T) {
 			FileSample: "probe.go, allow.go",
 		}
 		got := summarizeTwice(t, s, day)
-		if got.Line != "traced the 504; ported the allow-rule" {
-			t.Fatalf("Line = %q", got.Line)
+		if got.Flat() != "traced the 504; ported the allow-rule" {
+			t.Fatalf("Flat = %q", got.Flat())
 		}
 		if got.Ticket != "PROJ-102" {
 			t.Fatalf("Ticket = %q, want the branch id, not a commit id", got.Ticket)
@@ -69,9 +70,9 @@ func TestPhase5(t *testing.T) {
 			},
 		}
 		got := summarizeTwice(t, s, day)
-		want := letters(70, 'a') + "; " + letters(70, 'b') + " (+2 more)"
-		if got.Line != want {
-			t.Fatalf("Line = %q, want %q", got.Line, want)
+		want := letters(70, 'a') + "; " + letters(70, 'b') + "; " + letters(40, 'c') + "; note the seam"
+		if got.Flat() != want {
+			t.Fatalf("Flat = %q, want %q", got.Flat(), want)
 		}
 		if strings.Contains(got.Line, "Merge") || strings.Contains(got.Line, "fix:") {
 			t.Fatalf("Line = %q, want merges and type prefixes dropped", got.Line)
@@ -95,7 +96,7 @@ func summarizeTwice(t *testing.T, s Summarizer, day Day) Summary {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first != second {
+	if !reflect.DeepEqual(first, second) {
 		t.Fatalf("summaries differ: %+v vs %+v", first, second)
 	}
 	if day.Branch != original.Branch || day.FileCount != original.FileCount || day.FileSample != original.FileSample || !sameCommits(day.Commits, original.Commits) {

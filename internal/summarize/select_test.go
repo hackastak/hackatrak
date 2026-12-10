@@ -2,6 +2,7 @@ package summarize
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestFromConfig(t *testing.T) {
 		if !errors.Is(err, ErrOllamaNotImplemented) {
 			t.Fatalf("err = %v, want ErrOllamaNotImplemented", err)
 		}
-		if summary != (Summary{}) {
+		if !reflect.DeepEqual(summary, Summary{}) {
 			t.Fatalf("Summary = %+v, want zero", summary)
 		}
 	})

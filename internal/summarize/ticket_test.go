@@ -1,6 +1,7 @@
 package summarize
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -145,7 +146,7 @@ func TestTicketExtraction(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("err = %v, want it to mention %q", err, tt.wantErr)
 				}
-				if got != (Summary{}) {
+				if !reflect.DeepEqual(got, Summary{}) {
 					t.Fatalf("Summary = %+v, want zero on error", got)
 				}
 				return

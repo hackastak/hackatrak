@@ -22,13 +22,16 @@ const Version = 1
 // Day is one project-day the writer can splice.
 // Date is a local calendar day, YYYY-MM-DD. Bucket is the weekly-note heading.
 // Text is the visible bullet and must not include the vault marker. Ticket is
-// the raw id; empty means the bullet has no parentheses.
+// the raw id; empty means the bullet has no parentheses. Details are nested
+// bullets under Text, one single line each, with no markers.
 type Day struct {
 	Date   string `json:"date"`
 	Bucket string `json:"bucket"`
 	Slug   string `json:"slug"`
 	Ticket string `json:"ticket,omitempty"`
 	Text   string `json:"text"`
+	// Details is omitted when empty, so a file without details is unchanged.
+	Details []string `json:"details,omitempty"`
 }
 
 // File is one account's ISO week of project-days.
@@ -166,8 +169,16 @@ func validateDay(year, week int, day Day) error {
 	if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\r\n") {
 		return fmt.Errorf("text must be one non-empty line")
 	}
-	if strings.Contains(text, "<!-- ht:") {
+	if strings.Contains(text, "<!-- ht") {
 		return fmt.Errorf("text must not include a marker")
+	}
+	for _, detail := range day.Details {
+		if strings.TrimSpace(detail) == "" || strings.ContainsAny(detail, "\r\n") {
+			return fmt.Errorf("details must be non-empty single lines")
+		}
+		if strings.Contains(detail, "<!-- ht") {
+			return fmt.Errorf("details must not include a marker")
+		}
 	}
 	if strings.TrimSpace(day.Ticket) != day.Ticket || strings.ContainsAny(day.Ticket, "\r\n()") {
 		return fmt.Errorf("ticket must be a raw id")

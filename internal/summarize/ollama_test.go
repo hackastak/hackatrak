@@ -2,6 +2,7 @@ package summarize
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestOllamaSummarizerIsAStub(t *testing.T) {
 	if !errors.Is(err, ErrOllamaNotImplemented) {
 		t.Fatalf("err = %v, want ErrOllamaNotImplemented", err)
 	}
-	if got != (Summary{}) {
+	if !reflect.DeepEqual(got, Summary{}) {
 		t.Fatalf("Summary = %+v, want zero so the stub cannot look successful", got)
 	}
 	if day.Branch != original.Branch || day.FileCount != original.FileCount || day.FileSample != original.FileSample || !sameCommits(day.Commits, original.Commits) {

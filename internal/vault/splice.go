@@ -24,10 +24,14 @@ const (
 
 // Bullet is one auto line for a project-day.
 // Text is a single visible line. Splice appends `<!-- ht:<slug> -->` when
-// Text does not already end with that marker.
+// Text does not already end with that marker. Details are nested bullets
+// written under Text, each a single line, each carrying a `<!-- ht-detail:<slug> -->`
+// marker so a later splice replaces them without touching hand-written
+// sub-bullets or other marked lines.
 type Bullet struct {
-	Slug string
-	Text string
+	Slug    string
+	Text    string
+	Details []string
 }
 
 // SpliceOptions controls missing-heading handling and where that is logged.
@@ -43,7 +47,7 @@ type SpliceOptions struct {
 // Lines without that marker are not modified. A second call with the same
 // bullet returns the same note.
 func Splice(note, bucket string, day time.Time, bullet Bullet, opt SpliceOptions) (string, error) {
-	line, err := bulletLine(bullet)
+	block, err := bulletBlock(bullet)
 	if err != nil {
 		return note, err
 	}
@@ -54,7 +58,7 @@ func Splice(note, bucket string, day time.Time, bullet Bullet, opt SpliceOptions
 	weekday := day.Weekday().String()
 	section, err := LocateSection(note, bucket, day)
 	if err == nil {
-		lines := replaceOrInsert(splitLines(note), section, bullet.Slug, line)
+		lines := replaceOrInsert(splitLines(note), section, bullet.Slug, block)
 		return joinNote(lines, strings.HasSuffix(note, "\n")), nil
 	}
 	if !isMissingHeading(err) {
@@ -65,13 +69,35 @@ func Splice(note, bucket string, day time.Time, bullet Bullet, opt SpliceOptions
 		logSkip(logger, bullet.Slug, bucket, weekday, err)
 		return note, err
 	}
-	updated, created, err := createMissing(note, bucket, weekday, line, err)
+	updated, created, err := createMissing(note, bucket, weekday, block, err)
 	if err != nil {
 		logSkip(logger, bullet.Slug, bucket, weekday, err)
 		return note, err
 	}
 	logCreated(logger, bucket, weekday, created)
 	return updated, nil
+}
+
+// bulletBlock is the header line followed by one nested line per detail.
+func bulletBlock(b Bullet) ([]string, error) {
+	header, err := bulletLine(b)
+	if err != nil {
+		return nil, err
+	}
+	marker := detailMarker(b.Slug)
+	block := make([]string, 0, 1+len(b.Details))
+	block = append(block, header)
+	for _, detail := range b.Details {
+		text := strings.TrimSpace(detail)
+		if text == "" || strings.ContainsAny(text, "\n\r") {
+			return nil, fmt.Errorf("vault: bullet detail must be a single non-empty line")
+		}
+		if strings.Contains(text, "<!-- ht") {
+			return nil, fmt.Errorf("%w: bullet detail already has a marker", ErrInvalidSlug)
+		}
+		block = append(block, "\t- "+text+" "+marker)
+	}
+	return block, nil
 }
 
 func bulletLine(b Bullet) (string, error) {
@@ -103,7 +129,7 @@ func onlySlug(line, slug string) bool {
 	return len(slugs) == 1 && slugs[0] == slug
 }
 
-func replaceOrInsert(lines []string, section Section, slug, line string) []string {
+func replaceOrInsert(lines []string, section Section, slug string, block []string) []string {
 	end := section.End
 	if end > len(lines) {
 		end = len(lines)
@@ -114,12 +140,29 @@ func replaceOrInsert(lines []string, section Section, slug, line string) []strin
 	}
 	for i := start; i < end; i++ {
 		if lineHasSlug(lines[i], slug) {
-			out := append([]string(nil), lines...)
-			out[i] = line
-			return out
+			stop := i + 1
+			for stop < end && isMarkedDetail(lines[stop], slug) {
+				stop++
+			}
+			out := make([]string, 0, len(lines)-(stop-i)+len(block))
+			out = append(out, lines[:i]...)
+			out = append(out, block...)
+			return append(out, lines[stop:]...)
 		}
 	}
-	return insertLines(lines, insertionIndex(lines, start, end), []string{line})
+	return insertLines(lines, insertionIndex(lines, start, end), block)
+}
+
+// detailMarker is the invisible comment on a nested detail line. It differs
+// from Marker so detail lines are never mistaken for the project's own line.
+func detailMarker(slug string) string {
+	return "<!-- ht-detail:" + slug + " -->"
+}
+
+// isMarkedDetail reports a nested line this slug wrote earlier as a detail.
+// Indented lines without the detail marker are the user's.
+func isMarkedDetail(line, slug string) bool {
+	return strings.HasSuffix(strings.TrimRight(line, " \t\r"), detailMarker(slug))
 }
 
 func insertionIndex(lines []string, start, end int) int {
@@ -175,7 +218,7 @@ func isMissingHeading(err error) bool {
 		errors.Is(err, ErrWeekdayNotFound)
 }
 
-func createMissing(note, bucket, weekday, line string, cause error) (string, []string, error) {
+func createMissing(note, bucket, weekday string, block []string, cause error) (string, []string, error) {
 	lines := splitLines(note)
 	var (
 		updated []string
@@ -184,13 +227,13 @@ func createMissing(note, bucket, weekday, line string, cause error) (string, []s
 	)
 	switch {
 	case errors.Is(cause, ErrBucketNotFound):
-		updated = appendBucket(lines, bucket, weekday, line)
+		updated = appendBucket(lines, bucket, weekday, block)
 		created = []string{"bucket", "journal", "weekday"}
 	case errors.Is(cause, ErrJournalNotFound):
-		updated, err = insertJournal(lines, bucket, weekday, line)
+		updated, err = insertJournal(lines, bucket, weekday, block)
 		created = []string{"journal", "weekday"}
 	case errors.Is(cause, ErrWeekdayNotFound):
-		updated, err = insertWeekday(lines, bucket, weekday, line)
+		updated, err = insertWeekday(lines, bucket, weekday, block)
 		created = []string{"weekday"}
 	default:
 		return note, nil, cause
@@ -201,22 +244,22 @@ func createMissing(note, bucket, weekday, line string, cause error) (string, []s
 	return joinNote(updated, true), created, nil
 }
 
-func appendBucket(lines []string, bucket, weekday, bullet string) []string {
-	block := []string{"# " + bucket, "", "#### " + dailyJournalHeading, weekday, bullet}
+func appendBucket(lines []string, bucket, weekday string, bullet []string) []string {
+	block := append([]string{"# " + bucket, "", "#### " + dailyJournalHeading, weekday}, bullet...)
 	return insertSeparated(lines, len(lines), block)
 }
 
-func insertJournal(lines []string, bucket, weekday, bullet string) ([]string, error) {
+func insertJournal(lines []string, bucket, weekday string, bullet []string) ([]string, error) {
 	bucketAt, ok := findBucket(lines, bucket)
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrBucketNotFound, bucket)
 	}
 	at := nextHeading(lines, bucketAt+1, 1)
-	block := []string{"#### " + dailyJournalHeading, weekday, bullet}
+	block := append([]string{"#### " + dailyJournalHeading, weekday}, bullet...)
 	return insertSeparated(lines, at, block), nil
 }
 
-func insertWeekday(lines []string, bucket, weekday, bullet string) ([]string, error) {
+func insertWeekday(lines []string, bucket, weekday string, bullet []string) ([]string, error) {
 	bucketAt, ok := findBucket(lines, bucket)
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrBucketNotFound, bucket)
@@ -237,7 +280,7 @@ func insertWeekday(lines []string, bucket, weekday, bullet string) ([]string, er
 			break
 		}
 	}
-	block := []string{weekday, bullet}
+	block := append([]string{weekday}, bullet...)
 	if at > 0 && strings.TrimRight(lines[at-1], " \t\r") != "" && !isJournalLine(lines[at-1]) {
 		block = append([]string{""}, block...)
 	}
