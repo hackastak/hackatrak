@@ -31,6 +31,7 @@ func TestReadmeConfigReference(t *testing.T) {
 		"path",
 		"bucket",
 		"author_emails",
+		"git.ignore_subjects",
 		"note_links",
 		"sessions.enabled",
 		"sessions.claude_dir",

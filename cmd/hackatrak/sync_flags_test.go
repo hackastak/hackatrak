@@ -65,11 +65,6 @@ func TestSyncDateRejectsUnsafeValues(t *testing.T) {
 	if err == nil || !errors.As(err, new(*usageError)) {
 		t.Fatalf("future date = %v\n%s", err, out)
 	}
-	past := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	out, err = execute(t, "sync", "--date", past)
-	if err == nil || !errors.As(err, new(*usageError)) || !strings.Contains(err.Error(), "dry-run") {
-		t.Fatalf("past write = %v\n%s", err, out)
-	}
 }
 
 func TestSyncVerboseLogsTheDay(t *testing.T) {

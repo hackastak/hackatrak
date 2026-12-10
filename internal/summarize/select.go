@@ -14,7 +14,7 @@ import (
 func FromConfig(cfg config.Config) (Summarizer, error) {
 	switch cfg.Summarizer {
 	case "", config.SummarizerMechanical:
-		return MechanicalSummarizer{TicketRegex: cfg.TicketRegex}, nil
+		return MechanicalSummarizer{TicketRegex: cfg.TicketRegex, IgnoreSubjects: cfg.Git.IgnoreSubjects}, nil
 	case config.SummarizerOllama:
 		return OllamaSummarizer{}, nil
 	default:

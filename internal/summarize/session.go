@@ -7,8 +7,9 @@ import (
 	"unicode/utf8"
 )
 
-// maxSessionRunes caps one session's clause before the ellipsis.
-const maxSessionRunes = 70
+// maxSessionRunes caps one session's clause before the ellipsis. It only
+// stops a runaway prompt; an ordinary clause is well under it.
+const maxSessionRunes = 160
 
 // fillerPrefixes are stripped, repeatedly, from the start of a prompt.
 var fillerPrefixes = []string{
@@ -17,15 +18,40 @@ var fillerPrefixes = []string{
 	"let's", "lets",
 }
 
+// ackWords open a reply to the assistant ("perfect, now ...") and say nothing
+// about the work, so they are stripped from the start of a prompt.
+var ackWords = map[string]bool{
+	"okay": true, "ok": true, "yes": true, "yeah": true, "yep": true,
+	"no": true, "nope": true, "perfect": true, "awesome": true, "great": true,
+	"thanks": true, "cool": true, "nice": true, "alright": true, "sure": true,
+	"good": true, "hi": true, "hello": true, "hey": true,
+}
+
+// continuationPhrases start a prompt that only tells the assistant to carry
+// on. With little after them they name no purpose and are skipped.
+var continuationPhrases = []string{
+	"go ahead", "continue", "proceed", "do it", "keep going", "carry on",
+	"sounds good", "looks good", "that works", "go for it",
+}
+
+// vagueOpeners start a sentence that points at something instead of naming
+// it, so the sentence after it is needed to say what the session was for.
+var vagueOpeners = map[string]bool{
+	"something": true, "this": true, "that": true, "it": true,
+	"these": true, "those": true, "there": true, "here": true,
+}
+
 var (
 	slashCommand  = regexp.MustCompile(`^/[A-Za-z0-9:_.-]+$`)
 	sentenceBreak = regexp.MustCompile(`\n|[.?!](?:\s|$)`)
 )
 
 // condenseSessions names every session by its first meaningful prompt, in
-// order. Each clause is redacted, stripped of filler, cut at its first
-// sentence, and capped near 70 runes. Repeated clauses count once. No usable
-// prompt in any session gives nil.
+// order. Each clause is redacted and stripped of filler and replies like
+// "okay"; prompts that only say "go ahead" are skipped. A clause is the first
+// sentence, plus the next when the first only points at something ("something
+// I want to look at"). Repeated clauses count once. No usable prompt in any
+// session gives nil.
 func condenseSessions(sessions []Session) []string {
 	var lines []string
 	seen := map[string]struct{}{}
@@ -80,10 +106,65 @@ func splitCommand(prompt string) (string, string, bool) {
 	return first, strings.Join(strings.Fields(rest), " "), true
 }
 
+// cleanPrompt is the prompt's clause, or "" when it names no purpose.
 func cleanPrompt(prompt string) string {
-	clause := firstSentence(stripFiller(strings.ReplaceAll(prompt, "’", "'")))
-	clause = lowerFirst(clause)
-	return capRunes(clause)
+	text := stripLead(strings.ReplaceAll(prompt, "’", "'"))
+	if text == "" || isContinuation(text) {
+		return ""
+	}
+	return capRunes(lowerFirst(leadClause(text)))
+}
+
+// stripLead removes filler and replies from the start until neither is left.
+func stripLead(s string) string {
+	for {
+		before := s
+		s = stripFiller(s)
+		first, rest, _ := strings.Cut(strings.TrimSpace(s), " ")
+		if ackWords[strings.ToLower(strings.Trim(first, ",.!?:;"))] {
+			s = rest
+		}
+		if s == before {
+			return strings.TrimSpace(s)
+		}
+	}
+}
+
+func isContinuation(text string) bool {
+	lower := strings.ToLower(strings.Trim(text, " ,.!?:;"))
+	if len(strings.Fields(lower)) >= 10 {
+		return false
+	}
+	for _, phrase := range continuationPhrases {
+		if strings.HasPrefix(lower, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+// leadClause is the first sentence of text. While the sentence just taken
+// opens vaguely, the next one is added, up to the rune cap.
+func leadClause(text string) string {
+	var sentences []string
+	for _, part := range sentenceBreak.Split(text, -1) {
+		if part = strings.Join(strings.Fields(part), " "); part != "" {
+			sentences = append(sentences, strings.TrimRight(part, ".?!"))
+		}
+	}
+	if len(sentences) == 0 {
+		return ""
+	}
+	clause := sentences[0]
+	for i := 1; i < len(sentences) && isVague(sentences[i-1]) && len([]rune(clause)) < maxSessionRunes; i++ {
+		clause += ". " + sentences[i]
+	}
+	return clause
+}
+
+func isVague(sentence string) bool {
+	first, _, _ := strings.Cut(sentence, " ")
+	return vagueOpeners[strings.ToLower(strings.Trim(first, ",:;"))]
 }
 
 func stripFiller(s string) string {

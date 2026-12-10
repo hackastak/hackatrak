@@ -27,6 +27,7 @@ bucket = "Work"
 
 [git]
 author_emails = ["me@example.com", "work@example.com"]
+ignore_subjects = ["vault backup"]
 `
 	var cfg Config
 	if err := toml.Unmarshal([]byte(raw), &cfg); err != nil {
@@ -68,5 +69,8 @@ author_emails = ["me@example.com", "work@example.com"]
 	}
 	if len(cfg.Git.AuthorEmails) != 2 || cfg.Git.AuthorEmails[1] != "work@example.com" {
 		t.Errorf("Git.AuthorEmails = %#v", cfg.Git.AuthorEmails)
+	}
+	if len(cfg.Git.IgnoreSubjects) != 1 || cfg.Git.IgnoreSubjects[0] != "vault backup" {
+		t.Errorf("Git.IgnoreSubjects = %#v", cfg.Git.IgnoreSubjects)
 	}
 }

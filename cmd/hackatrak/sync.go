@@ -28,7 +28,7 @@ func newSyncCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print detected commits and file presence without recording them")
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "log the day, mode, and scan counts to stderr")
-	cmd.Flags().StringVar(&date, "date", "", "limit a dry-run to one local day (YYYY-MM-DD)")
+	cmd.Flags().StringVar(&date, "date", "", "limit a dry-run to one local day, or rewrite a past day's note bullets from stored events (YYYY-MM-DD)")
 	return cmd
 }
 
@@ -51,6 +51,9 @@ func runSync(cmd *cobra.Command, dryRun, verbose bool, date string) error {
 	} else {
 		logSync(cmd, verbose, "mode write")
 	}
+	if when.replay {
+		return runReplay(cmd, state, when)
+	}
 	collected, err := collectSync(state.cfg, state.db, when, dryRun, cmd.ErrOrStderr())
 	if err != nil {
 		return err
@@ -66,9 +69,33 @@ func runSync(cmd *cobra.Command, dryRun, verbose bool, date string) error {
 	return printCollect(cmd.OutOrStdout(), collected, false, wrote)
 }
 
+// runReplay rewrites one past day's note bullets from events already in the
+// store. It does not scan git or files and does not ingest transcripts, so
+// no cursor moves; a day that was never synced has nothing to rewrite.
+func runReplay(cmd *cobra.Command, state appState, when syncWhen) error {
+	wrote, err := publishSync(state.cfg, state.db, when.now, cmd.ErrOrStderr())
+	if err != nil {
+		return err
+	}
+	day := when.now.Format("2006-01-02")
+	if wrote == 0 {
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "sync: nothing to rewrite for %s\n", day)
+		return err
+	}
+	noun := "bullets"
+	if wrote == 1 {
+		noun = "bullet"
+	}
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "sync: wrote %d %s for %s\n", wrote, noun, day)
+	return err
+}
+
 type syncWhen struct {
 	now   time.Time
 	until time.Time
+	// replay means a past day written without scanning: the note is
+	// rewritten from events already stored, and no cursor moves.
+	replay bool
 }
 
 func resolveSyncWhen(date string, dryRun bool) (syncWhen, error) {
@@ -88,12 +115,10 @@ func resolveSyncWhen(date string, dryRun bool) (syncWhen, error) {
 	if parsed.Equal(today) {
 		return syncWhen{now: now}, nil
 	}
-	if !dryRun {
-		return syncWhen{}, usagef("sync: --date before today requires --dry-run")
-	}
 	return syncWhen{
-		now:   parsed.Add(24*time.Hour - time.Second),
-		until: parsed.Add(24 * time.Hour),
+		now:    parsed.Add(24*time.Hour - time.Second),
+		until:  parsed.Add(24 * time.Hour),
+		replay: !dryRun,
 	}, nil
 }
 

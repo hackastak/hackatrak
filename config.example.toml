@@ -97,3 +97,6 @@ ignore_globs = []
 [git]
 # author_emails: only commits by these addresses count.
 author_emails = ["you@example.com"]
+# ignore_subjects: commits whose subject starts with one of these are left
+# out of the note line (they still count as work). Case-insensitive.
+ignore_subjects = ["vault backup"]

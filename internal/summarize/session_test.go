@@ -52,11 +52,43 @@ func TestMechanicalSessionLines(t *testing.T) {
 			want: "wire the resolver",
 		},
 		{
-			name: "long prompts are capped near 70 runes on a word boundary",
+			name: "a long prompt that fits the cap is kept whole",
 			day: Day{Sessions: []Session{sessionWith(
 				"refactor the transcript ingest loop so that every cursor write happens inside the same transaction as the rows",
 			)}},
-			want: "refactor the transcript ingest loop so that every cursor write happens…",
+			want: "refactor the transcript ingest loop so that every cursor write happens inside the same transaction as the rows",
+		},
+		{
+			name: "a runaway prompt is capped near 160 runes on a word boundary",
+			day:  Day{Sessions: []Session{sessionWith(strings.Repeat("word ", 60))}},
+			want: strings.TrimSpace(strings.Repeat("word ", 32)) + "…",
+		},
+		{
+			name: "replies like okay and perfect are skipped",
+			day:  Day{Sessions: []Session{sessionWith("Perfect", "okay, go ahead", "yes", "Add the resolver for session slugs")}},
+			want: "add the resolver for session slugs",
+		},
+		{
+			name: "a reply opener is stripped but the rest is kept",
+			day:  Day{Sessions: []Session{sessionWith("Okay, now add the spool details")}},
+			want: "now add the spool details",
+		},
+		{
+			name: "a long go-ahead still counts as a purpose",
+			day:  Day{Sessions: []Session{sessionWith("go ahead and rewrite the splice so details nest under the project line")}},
+			want: "go ahead and rewrite the splice so details nest under the project line",
+		},
+		{
+			name: "a vague first sentence borrows the next",
+			day: Day{Sessions: []Session{sessionWith(
+				"Something I want to take a look at with this. I see collapsed lines in the weekly note. Why?",
+			)}},
+			want: "something I want to take a look at with this. I see collapsed lines in the weekly note",
+		},
+		{
+			name: "a session of only replies is skipped",
+			day:  Day{Sessions: []Session{sessionWith("perfect", "thanks"), sessionWith("Tidy the parser")}},
+			want: "tidy the parser",
 		},
 		{
 			name: "sessions join with semicolons",
@@ -105,12 +137,12 @@ func TestMechanicalSessionLines(t *testing.T) {
 			want: "tidy the parser",
 		},
 		{
-			name: "sessions win over commits",
+			name: "a session with no edits adds its prompt after the commits",
 			day: Day{
 				Sessions: []Session{sessionWith("Plan the tracker")},
 				Commits:  []Commit{{Subject: "feat: add tracker"}},
 			},
-			want: "plan the tracker",
+			want: "add tracker; plan the tracker",
 		},
 		{
 			name: "no usable session prompt falls back to commits",
@@ -247,4 +279,50 @@ func TestMechanicalSingleItemHasNoDetails(t *testing.T) {
 	if got.Line != "add tracker" || len(got.Details) != 0 {
 		t.Errorf("got %+v, want Line only", got)
 	}
+}
+
+func TestCommitBackedSessionsGiveWayToCommits(t *testing.T) {
+	editing := Session{Tool: "claude-code", Prompts: []string{"Build the tracker"}, Edited: []string{"tracker.go"}}
+	asking := sessionWith("Why is the weekly note collapsing lines")
+	var s MechanicalSummarizer
+
+	t.Run("an editing session is covered by the day's commits", func(t *testing.T) {
+		got, err := s.Summarize(Day{
+			Sessions: []Session{editing, asking},
+			Commits:  []Commit{{Subject: "feat: add tracker"}, {Subject: "fix: tidy parser"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Line != "add tracker" {
+			t.Errorf("Line = %q, want the first commit subject", got.Line)
+		}
+		want := []string{"tidy parser", "why is the weekly note collapsing lines"}
+		if !reflect.DeepEqual(got.Details, want) {
+			t.Errorf("Details = %q, want %q", got.Details, want)
+		}
+	})
+
+	t.Run("an editing session with no commit is named by its prompt", func(t *testing.T) {
+		got, err := s.Summarize(Day{Sessions: []Session{editing}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Line != "build the tracker" || len(got.Details) != 0 {
+			t.Errorf("got %+v, want the prompt alone", got)
+		}
+	})
+
+	t.Run("a prompt that repeats a commit subject is not listed twice", func(t *testing.T) {
+		got, err := s.Summarize(Day{
+			Sessions: []Session{sessionWith("Add tracker")},
+			Commits:  []Commit{{Subject: "feat: add tracker"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Line != "add tracker" || len(got.Details) != 0 {
+			t.Errorf("got %+v, want one item", got)
+		}
+	})
 }
