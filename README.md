@@ -286,6 +286,7 @@ spooler and must not set `role` to `"writer"`.
 | `roots[].path` | yes | none | Existing directory. Only this account's trees. |
 | `roots[].bucket` | yes | none | Weekly-note heading for that path prefix. |
 | `git.author_emails` | no | none | Commits by other addresses are ignored. An empty list records no commits. |
+| `git.ignore_subjects` | no | none | Commits whose subject starts with one of these (case-insensitive) are left out of the note line, such as `["vault backup"]` for an auto-backup repo. They are still recorded, so the day still counts as worked. |
 | `note_links` | no | none | Table of project folder name → vault note name. A mapped project's bullets link `[[note\|folder]]`. An unmapped project links `[[folder]]`. A note name may be a vault path but must not contain `\|`, `#`, `^`, `[[`, `]]`, or a newline. |
 | `sessions.enabled` | no | `true` | Read AI-session transcripts as a work source. |
 | `sessions.claude_dir` | no | `~/.claude/projects` | Claude Code transcripts. A missing directory is skipped, not an error. Must be absolute or start with `~/`. |

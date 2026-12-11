@@ -35,9 +35,11 @@ type Root struct {
 	Bucket string `toml:"bucket"`
 }
 
-// Git holds the author filter used when scanning commits.
+// Git holds the author filter used when scanning commits and the subject
+// prefixes the summarizer ignores.
 type Git struct {
-	AuthorEmails []string `toml:"author_emails"`
+	AuthorEmails   []string `toml:"author_emails"`
+	IgnoreSubjects []string `toml:"ignore_subjects"`
 }
 
 // Config is the on-disk configuration. The zero value is empty.

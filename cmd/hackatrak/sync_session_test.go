@@ -122,8 +122,8 @@ func TestSyncSessionAndCommitDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := readNote(t, notePath)
-	if strings.Count(note, "<!-- ht:demo -->") != 1 || !strings.Contains(note, "- [[demo]]: plan the wiring <!-- ht:demo -->") {
-		t.Errorf("note = %q, want one demo bullet from the session", note)
+	if strings.Count(note, "<!-- ht:demo -->") != 1 || !strings.Contains(note, "- [[demo]]: wire the tracker <!-- ht:demo -->") {
+		t.Errorf("note = %q, want one demo bullet from the commit", note)
 	}
 }
 

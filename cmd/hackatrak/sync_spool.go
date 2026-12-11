@@ -44,11 +44,12 @@ func writeSpool(cfg config.Config, db *store.DB, now time.Time, logw io.Writer) 
 	days := make([]spool.Day, len(bullets))
 	for i, bullet := range bullets {
 		days[i] = spool.Day{
-			Date:   bullet.Day,
-			Bucket: bullet.Bucket,
-			Slug:   bullet.Slug,
-			Ticket: bullet.Ticket,
-			Text:   bullet.Text,
+			Date:    bullet.Day,
+			Bucket:  bullet.Bucket,
+			Slug:    bullet.Slug,
+			Ticket:  bullet.Ticket,
+			Text:    bullet.Text,
+			Details: bullet.Details,
 		}
 	}
 	path, err := spool.Path(cfg.SpoolDir, cfg.Account, now)
@@ -104,11 +105,12 @@ func spoolBullets(cfg config.Config, now time.Time, logger *log.Logger) ([]noteB
 				continue
 			}
 			bullets = append(bullets, noteBullet{
-				Day:    day.Date,
-				Bucket: bucket,
-				Slug:   day.Slug,
-				Ticket: day.Ticket,
-				Text:   day.Text,
+				Day:     day.Date,
+				Bucket:  bucket,
+				Slug:    day.Slug,
+				Ticket:  day.Ticket,
+				Text:    day.Text,
+				Details: day.Details,
 			})
 		}
 	}

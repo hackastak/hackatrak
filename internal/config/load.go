@@ -140,6 +140,7 @@ func expandConfig(cfg Config) (Config, error) {
 		roots[i] = Root{Path: expanded, Bucket: root.Bucket}
 	}
 	emails := append([]string(nil), cfg.Git.AuthorEmails...)
+	ignore := append([]string(nil), cfg.Git.IgnoreSubjects...)
 	globs := append([]string(nil), cfg.ExcludeGlobs...)
 	var links map[string]string
 	if len(cfg.NoteLinks) > 0 {
@@ -164,7 +165,7 @@ func expandConfig(cfg Config) (Config, error) {
 		Role:          cfg.Role,
 		SpoolDir:      spool,
 		HandoffBucket: cfg.HandoffBucket,
-		Git:           Git{AuthorEmails: emails},
+		Git:           Git{AuthorEmails: emails, IgnoreSubjects: ignore},
 		TicketRegex:   cfg.TicketRegex,
 		ExcludeGlobs:  globs,
 		Summarizer:    cfg.Summarizer,

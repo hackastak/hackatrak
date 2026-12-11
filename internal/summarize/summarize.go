@@ -5,6 +5,8 @@
 // package is where that data becomes a sentence.
 package summarize
 
+import "strings"
+
 // Commit is one commit that can contribute to the line.
 // Subject is the raw git subject. Body and Branch are available to later
 // summarizers; mechanical condensation reads Subject only.
@@ -45,8 +47,16 @@ type Day struct {
 // id when a summarizer extracted one, and empty when it did not. Callers
 // omit the parentheses for an empty Ticket.
 type Summary struct {
-	Line   string
-	Ticket string
+	Line string
+	// Details are the rest of the day's items, one per nested bullet under
+	// Line. Nothing is dropped or counted as "+N more".
+	Details []string
+	Ticket  string
+}
+
+// Flat joins Line and Details with "; " for single-line output.
+func (s Summary) Flat() string {
+	return strings.Join(append([]string{s.Line}, s.Details...), "; ")
 }
 
 // Summarizer turns one project-day into Summary.
