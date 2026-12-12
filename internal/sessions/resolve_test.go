@@ -75,7 +75,7 @@ func TestResolve(t *testing.T) {
 	f := newResolveFixture(t)
 	r := f.resolver(f.config())
 	idea := func(bucket string) []Assignment {
-		return []Assignment{{Slug: "ideas", Bucket: bucket, Fallback: true, Edited: []string{}}}
+		return []Assignment{{Slug: "ideas", Bucket: bucket, Fallback: true, Rule: RuleFallback, Edited: []string{}}}
 	}
 	draft := filepath.Join(f.blog, "draft.md")
 	weekly := filepath.Join(f.vault, "_Weekly", "2026", "2026-W49.md")
@@ -87,12 +87,12 @@ func TestResolve(t *testing.T) {
 		{
 			name: "blog draft from a session in home goes to the context",
 			day:  SessionDay{CWD: f.home, Edited: []string{draft}},
-			want: []Assignment{{Slug: "Blog", Bucket: "Writing", Edited: []string{draft}}},
+			want: []Assignment{{Slug: "Blog", Bucket: "Writing", Rule: RuleEdit, Edited: []string{draft}}},
 		},
 		{
 			name: "session inside a git repo goes to that repo",
 			day:  SessionDay{CWD: filepath.Join(f.repoA, "internal")},
-			want: []Assignment{{Slug: "repo-a", Bucket: "Hackastak", Edited: []string{}}},
+			want: []Assignment{{Slug: "repo-a", Bucket: "Hackastak", Rule: RuleRepo, Edited: []string{}}},
 		},
 		{
 			name: "session editing two repos credits both",
@@ -102,14 +102,14 @@ func TestResolve(t *testing.T) {
 				filepath.Join(f.repoA, "c.go"),
 			}},
 			want: []Assignment{
-				{Slug: "repo-a", Bucket: "Hackastak", Edited: []string{filepath.Join(f.repoA, "a.go"), filepath.Join(f.repoA, "c.go")}},
-				{Slug: "repo-b", Bucket: "Hackastak", Edited: []string{filepath.Join(f.repoB, "b.go")}},
+				{Slug: "repo-a", Bucket: "Hackastak", Rule: RuleEdit, Edited: []string{filepath.Join(f.repoA, "a.go"), filepath.Join(f.repoA, "c.go")}},
+				{Slug: "repo-b", Bucket: "Hackastak", Rule: RuleEdit, Edited: []string{filepath.Join(f.repoB, "b.go")}},
 			},
 		},
 		{
 			name: "an edit under the weekly-notes dir is ignored",
 			day:  SessionDay{CWD: f.repoB, Edited: []string{weekly}},
-			want: []Assignment{{Slug: "repo-b", Bucket: "Hackastak", Edited: []string{}}},
+			want: []Assignment{{Slug: "repo-b", Bucket: "Hackastak", Rule: RuleRepo, Edited: []string{}}},
 		},
 		{
 			name: "edits under ~/.claude, temp, and ignore_globs are ignored",
@@ -128,17 +128,17 @@ func TestResolve(t *testing.T) {
 		{
 			name: "a context inside the vault repo beats the repo",
 			day:  SessionDay{CWD: filepath.Join(f.projects, "Hackatrak")},
-			want: []Assignment{{Slug: "Hackatrak", Bucket: "Hackastak", Edited: []string{}}},
+			want: []Assignment{{Slug: "Hackatrak", Bucket: "Hackastak", Rule: RuleContext, Edited: []string{}}},
 		},
 		{
 			name: "elsewhere in the vault repo goes to the repo",
 			day:  SessionDay{CWD: f.home, Edited: []string{filepath.Join(f.vault, "Inbox", "n.md")}},
-			want: []Assignment{{Slug: "Notes", Bucket: "Hackastak", Edited: []string{filepath.Join(f.vault, "Inbox", "n.md")}}},
+			want: []Assignment{{Slug: "Notes", Bucket: "Hackastak", Rule: RuleEdit, Edited: []string{filepath.Join(f.vault, "Inbox", "n.md")}}},
 		},
 		{
 			name: "{name} needs a folder, so a file directly under the context path falls through",
 			day:  SessionDay{CWD: f.home, Edited: []string{filepath.Join(f.projects, "README.md")}},
-			want: []Assignment{{Slug: "Notes", Bucket: "Hackastak", Edited: []string{filepath.Join(f.projects, "README.md")}}},
+			want: []Assignment{{Slug: "Notes", Bucket: "Hackastak", Rule: RuleEdit, Edited: []string{filepath.Join(f.projects, "README.md")}}},
 		},
 		{
 			name: "temp-dir cwd with no project edits is dropped",
@@ -148,12 +148,12 @@ func TestResolve(t *testing.T) {
 		{
 			name: "temp-dir cwd that edits a repo credits the repo",
 			day:  SessionDay{CWD: f.tmp, Edited: []string{filepath.Join(f.repoB, "b.go")}},
-			want: []Assignment{{Slug: "repo-b", Bucket: "Hackastak", Edited: []string{filepath.Join(f.repoB, "b.go")}}},
+			want: []Assignment{{Slug: "repo-b", Bucket: "Hackastak", Rule: RuleEdit, Edited: []string{filepath.Join(f.repoB, "b.go")}}},
 		},
 		{
 			name: "a repo outside every root uses the fallback bucket rule",
 			day:  SessionDay{CWD: filepath.Join(f.outside, "repo-x")},
-			want: []Assignment{{Slug: "repo-x", Bucket: "Hackastak", Edited: []string{}}},
+			want: []Assignment{{Slug: "repo-x", Bucket: "Hackastak", Rule: RuleRepo, Edited: []string{}}},
 		},
 		{
 			name: "relative edits and an empty cwd go to the fallback",
@@ -183,7 +183,7 @@ func TestResolveRootUnderTempBeatsTempRule(t *testing.T) {
 
 	edit := filepath.Join(repo, "x.go")
 	got := r.Resolve(SessionDay{CWD: repo, Edited: []string{edit}})
-	want := []Assignment{{Slug: "repo-t", Bucket: "Scratch", Edited: []string{edit}}}
+	want := []Assignment{{Slug: "repo-t", Bucket: "Scratch", Rule: RuleEdit, Edited: []string{edit}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Resolve(root under temp) = %+v, want %+v", got, want)
 	}
@@ -198,7 +198,7 @@ func TestResolveFallbackBucket(t *testing.T) {
 	cfg.Sessions.FallbackBucket = "Ideas"
 	cfg.Sessions.FallbackProject = ""
 	got := f.resolver(cfg).Resolve(SessionDay{CWD: f.home})
-	want := []Assignment{{Slug: config.DefaultFallbackProject, Bucket: "Ideas", Fallback: true, Edited: []string{}}}
+	want := []Assignment{{Slug: config.DefaultFallbackProject, Bucket: "Ideas", Fallback: true, Rule: RuleFallback, Edited: []string{}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Resolve() = %+v, want %+v", got, want)
 	}

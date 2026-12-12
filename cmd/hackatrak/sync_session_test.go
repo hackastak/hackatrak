@@ -179,3 +179,34 @@ func TestSyncSessionSecretNeverReachesNote(t *testing.T) {
 		t.Errorf("today --json = %s, want source session", out)
 	}
 }
+
+func TestSyncDryRunListsSessionDaysWithTheRule(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	f.writeSession(t, "Plan the session tracker")
+
+	out, err := execute(t, "sync", "--dry-run")
+	if err != nil {
+		t.Fatalf("sync --dry-run: %v\n%s", err, out)
+	}
+	want := "demo session claude " + time.Now().Format("2006-01-02") + " edit\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("output = %q, want the line %q", out, want)
+	}
+	if strings.Contains(out, "Plan the session tracker") {
+		t.Errorf("dry-run printed a prompt: %q", out)
+	}
+}
+
+func TestSyncDryRunLogsAMissingSessionDir(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	if err := os.RemoveAll(filepath.Join(f.home, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	out, err := execute(t, "sync", "--dry-run")
+	if err != nil {
+		t.Fatalf("sync --dry-run: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "not found") {
+		t.Errorf("output = %q, want the missing dir logged", out)
+	}
+}

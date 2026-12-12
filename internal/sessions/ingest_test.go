@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -185,6 +186,45 @@ func TestIngestMissingDirsAreSkipped(t *testing.T) {
 	f.cfg.Sessions.PiDir = ""
 	if got := f.ingest(t); got != (IngestResult{}) {
 		t.Fatalf("Ingest() = %+v, want zero", got)
+	}
+}
+
+func TestIngestLogsAMissingDir(t *testing.T) {
+	f := newIngestFixture(t)
+	missing := filepath.Join(f.home, "nope")
+	f.cfg.Sessions.ClaudeDir = missing
+	f.cfg.Sessions.PiDir = ""
+	f.ingest(t)
+	if got := f.logs.String(); !strings.Contains(got, missing) || !strings.Contains(got, "not found") {
+		t.Errorf("log = %q, want the missing dir named", got)
+	}
+	if strings.Count(f.logs.String(), "\n") != 1 {
+		t.Errorf("log = %q, want one line: an unset pi_dir is not a missing dir", f.logs.String())
+	}
+}
+
+func TestPreviewListsSessionDaysWithTheRule(t *testing.T) {
+	f := newIngestFixture(t)
+	at := "2026-12-08T10:00:00Z"
+	writeTranscript(t, filepath.Join(f.claudeDir, "-a", "a.jsonl"), time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC),
+		claudeUser(at, f.repoA, "work in a repo"),
+		claudeEdit(at, f.repoA, filepath.Join(f.repoA, "x.go")))
+	writeTranscript(t, filepath.Join(f.claudeDir, "-h", "h.jsonl"), time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC),
+		strings.Replace(claudeUser(at, f.home, "an idea"), "c-1", "c-2", 1))
+	writeTranscript(t, filepath.Join(f.claudeDir, "-old", "o.jsonl"), time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC),
+		claudeUser("2026-12-01T10:00:00Z", f.repoA, "last week"))
+
+	from := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	got, err := Preview(f.resolver(f.cfg), f.cfg.Sessions, time.UTC, from, from.AddDate(0, 0, 1), log.New(f.logs, "", 0))
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+	want := []PreviewDay{
+		{Tool: ToolClaude, Day: "2026-12-08", Slug: "ideas", Bucket: "Hackastak", Rule: RuleFallback},
+		{Tool: ToolClaude, Day: "2026-12-08", Slug: "repo-a", Bucket: "Hackastak", Rule: RuleEdit},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Preview() =\n  %+v\nwant\n  %+v", got, want)
 	}
 }
 

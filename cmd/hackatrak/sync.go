@@ -133,6 +133,8 @@ type syncCollect struct {
 	git      scan.GitCollect
 	files    scan.FileCollect
 	sessions sessions.IngestResult
+	// preview is the session-days a dry-run would credit; empty otherwise.
+	preview []sessions.PreviewDay
 }
 
 func collectSync(cfg config.Config, db *store.DB, when syncWhen, dryRun bool, logw io.Writer) (syncCollect, error) {
@@ -159,7 +161,33 @@ func collectSync(cfg config.Config, db *store.DB, when syncWhen, dryRun bool, lo
 	if err != nil {
 		return syncCollect{}, err
 	}
-	return syncCollect{git: gitCollected, files: filesCollected, sessions: ingested}, nil
+	preview, err := previewSessions(cfg, when, dryRun, logw)
+	if err != nil {
+		return syncCollect{}, err
+	}
+	return syncCollect{git: gitCollected, files: filesCollected, sessions: ingested, preview: preview}, nil
+}
+
+// previewSessions lists the target day's session-days and the rule that
+// matched each, for --dry-run. It reads transcripts but writes nothing, and
+// moves no cursor. Outside a dry-run, or with sessions disabled, it is empty.
+func previewSessions(cfg config.Config, when syncWhen, dryRun bool, logw io.Writer) ([]sessions.PreviewDay, error) {
+	if !dryRun || !cfg.Sessions.IsEnabled() {
+		return nil, nil
+	}
+	resolver, err := sessions.NewResolver(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("sync: %w", err)
+	}
+	if logw == nil {
+		logw = io.Discard
+	}
+	start := time.Date(when.now.Year(), when.now.Month(), when.now.Day(), 0, 0, 0, 0, time.Local)
+	days, err := sessions.Preview(resolver, cfg.Sessions, time.Local, start, start.AddDate(0, 0, 1), log.New(logw, "", 0))
+	if err != nil {
+		return nil, fmt.Errorf("sync: %w", err)
+	}
+	return days, nil
 }
 
 // ingestSessions stores changed AI-session transcripts. It is skipped when
@@ -251,6 +279,12 @@ func printDryRun(w io.Writer, collected syncCollect) error {
 	}
 	for _, touch := range collected.files.Touches {
 		_, err := fmt.Fprintf(w, "%s file-touch %d %s\n", touch.Root, touch.Count, touch.Sample)
+		if err != nil {
+			return err
+		}
+	}
+	for _, day := range collected.preview {
+		_, err := fmt.Fprintf(w, "%s session %s %s %s\n", day.Slug, toolName(string(day.Tool)), day.Day, day.Rule)
 		if err != nil {
 			return err
 		}

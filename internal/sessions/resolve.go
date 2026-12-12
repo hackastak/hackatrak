@@ -21,8 +21,18 @@ type Assignment struct {
 	Slug     string
 	Bucket   string
 	Fallback bool
+	Rule     string
 	Edited   []string
 }
+
+// The Rule values say which resolver step credited a project. Sync
+// --dry-run prints them.
+const (
+	RuleEdit     = "edit"
+	RuleRepo     = "repo"
+	RuleContext  = "context"
+	RuleFallback = "fallback"
+)
 
 // Resolver maps session-days to projects. Build one with NewResolver.
 type Resolver struct {
@@ -166,6 +176,7 @@ func (r *Resolver) Resolve(day SessionDay) []Assignment {
 		Slug:     r.fallbackProject,
 		Bucket:   r.bucketOr(cwd),
 		Fallback: true,
+		Rule:     RuleFallback,
 		Edited:   []string{},
 	}}
 }
@@ -181,6 +192,7 @@ func (r *Resolver) fromEdits(edited []string) []Assignment {
 		if !ok {
 			continue
 		}
+		a.Rule = RuleEdit
 		key := a.Slug + "\x00" + a.Bucket
 		i, seen := index[key]
 		if !seen {
@@ -209,10 +221,10 @@ func (r *Resolver) resolvePath(path string, isDir bool) (Assignment, bool) {
 		if err != nil {
 			bucket = r.bucketOr(canon)
 		}
-		return Assignment{Slug: git.Slug, Bucket: bucket, Edited: []string{}}, true
+		return Assignment{Slug: git.Slug, Bucket: bucket, Rule: RuleRepo, Edited: []string{}}, true
 	}
 	if ctxOK {
-		return Assignment{Slug: ctx.project, Bucket: ctx.bucket, Edited: []string{}}, true
+		return Assignment{Slug: ctx.project, Bucket: ctx.bucket, Rule: RuleContext, Edited: []string{}}, true
 	}
 	return Assignment{}, false
 }

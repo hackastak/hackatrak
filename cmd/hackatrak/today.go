@@ -78,7 +78,7 @@ func writeWorkTable(w io.Writer, days []query.ProjectDay, summarizer summarize.S
 }
 
 func writeDayTable(w io.Writer, days []query.ProjectDay, summarizer summarize.Summarizer, label string) error {
-	if _, err := fmt.Fprintln(w, "PROJECT\tBUCKET\tSOURCE\tBRANCH\tTICKET\tWORK"); err != nil {
+	if _, err := fmt.Fprintln(w, "PROJECT\tBUCKET\tSOURCE\tTOOL\tBRANCH\tTICKET\tWORK"); err != nil {
 		return err
 	}
 	for _, day := range days {
@@ -98,10 +98,11 @@ func formatWorkRow(summarizer summarize.Summarizer, day query.ProjectDay, label 
 	if err != nil {
 		return "", fmt.Errorf("%s: summarize %s: %w", label, projectCell(day), err)
 	}
-	return fmt.Sprintf("%s\t%s\t%s\t%s\t%s\t%s",
+	return fmt.Sprintf("%s\t%s\t%s\t%s\t%s\t%s\t%s",
 		projectCell(day),
 		cell(day.Bucket),
 		cell(string(day.Source)),
+		toolLabel(day.Sessions),
 		cell(day.Branch),
 		cell(day.Ticket),
 		cell(line),

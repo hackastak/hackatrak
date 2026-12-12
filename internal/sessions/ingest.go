@@ -71,7 +71,7 @@ func Ingest(db Store, r *Resolver, cfg config.Sessions, loc *time.Location, logg
 		{cfg.ClaudeDir, ParseClaude, "subagents"},
 		{cfg.PiDir, ParsePi, ""},
 	} {
-		paths, err := transcripts(src.dir, src.skip)
+		paths, err := transcripts(src.dir, src.skip, logger)
 		if err != nil {
 			return res, err
 		}
@@ -85,8 +85,8 @@ func Ingest(db Store, r *Resolver, cfg config.Sessions, loc *time.Location, logg
 }
 
 // transcripts lists *.jsonl files under dir, skipping any directory named
-// skip. A missing dir yields none.
-func transcripts(dir, skip string) ([]string, error) {
+// skip. A missing dir yields none and is logged; an unset dir is silent.
+func transcripts(dir, skip string, logger *log.Logger) ([]string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, nil
 	}
@@ -94,6 +94,7 @@ func transcripts(dir, skip string) ([]string, error) {
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) && path == dir {
+				logf(logger, "sessions: skip %s: not found", dir)
 				return fs.SkipAll
 			}
 			return err
