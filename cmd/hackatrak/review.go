@@ -26,9 +26,12 @@ type reviewRow struct {
 	Project string `json:"project"`
 	Bucket  string `json:"bucket"`
 	Source  string `json:"source"`
-	Branch  string `json:"branch"`
-	Ticket  string `json:"ticket"`
-	Work    string `json:"work"`
+	// Tools and Models are always arrays, never null.
+	Tools  []string `json:"tools"`
+	Models []string `json:"models"`
+	Branch string   `json:"branch"`
+	Ticket string   `json:"ticket"`
+	Work   string   `json:"work"`
 }
 
 func reviewFrom(days []query.ProjectDay, summarizer summarize.Summarizer, period, date, week, label string) (reviewDoc, error) {
@@ -44,6 +47,8 @@ func reviewFrom(days []query.ProjectDay, summarizer summarize.Summarizer, period
 			Project: rawProject(day),
 			Bucket:  day.Bucket,
 			Source:  string(day.Source),
+			Tools:   toolNames(day.Sessions),
+			Models:  modelNames(day.Sessions),
 			Branch:  day.Branch,
 			Ticket:  day.Ticket,
 			Work:    line,

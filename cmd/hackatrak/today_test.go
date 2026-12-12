@@ -67,7 +67,7 @@ func TestTodayPrintsQueryTable(t *testing.T) {
 		t.Fatalf("today output missing date %s:\n%s", today, out)
 	}
 	for _, want := range []string{
-		"PROJECT", "BUCKET", "SOURCE", "BRANCH", "TICKET", "WORK",
+		"PROJECT", "BUCKET", "SOURCE", "TOOL", "BRANCH", "TICKET", "WORK",
 		"notes", "file", "touched 2 files (a.md, b.md)",
 		"staksmith", "commit", "main", "PROJ-1", "rework docs flow",
 	} {

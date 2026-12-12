@@ -97,8 +97,9 @@ and splice notes go to stderr.
 
 `today` and `summary` read `internal/query` and turn each worked project-day
 into a line with the configured summarizer. Unworked rows are omitted. The
-table columns are `PROJECT`, `BUCKET`, `SOURCE`, `BRANCH`, `TICKET`, and
-`WORK`. An empty cell is `-`. Project is the wikilink slug.
+table columns are `PROJECT`, `BUCKET`, `SOURCE`, `TOOL`, `BRANCH`, `TICKET`,
+and `WORK`. An empty cell is `-`. Project is the wikilink slug. `TOOL` is
+`claude`, `pi`, `claude+pi`, or `-` for a day with no session.
 
 `today` prints the local date, then the table. No work prints `today: no work`.
 
@@ -110,7 +111,10 @@ current local ISO week.
 
 `--json` replaces the table. `projects` is always an array, never null.
 A day document has `period`, `date`, `projects`, `project_count`, and
-`day_count`. A week document has `week` instead of `date`.
+`day_count`. A week document has `week` instead of `date`. Each project row
+also has `tools` and `models`, the distinct tools (`claude`, `pi`) and models
+of that day's sessions. Both are always arrays, never null, and empty for a
+git-only day.
 
 ```json
 {
@@ -161,8 +165,11 @@ the summarizer line, which then replaces the manual bullet.
 
 ### Sync flags
 
-`--dry-run` prints detected commits and file touches and writes nothing: no
-store rows, no cursor advance, no note, no spool.
+`--dry-run` prints detected commits, file touches, and session-days, and
+writes nothing: no store rows, no cursor advance, no note, no spool. A session
+day prints as `<project> session <tool> <day> <rule>`, where the rule that
+matched is `edit`, `repo`, `context`, or `fallback`. A `claude_dir` or
+`pi_dir` that does not exist is skipped and logged to stderr.
 
 `--date YYYY-MM-DD` is a local calendar day. Omit it, or pass today, and
 `sync` behaves as a normal run. A past day requires `--dry-run`. That preview
@@ -297,7 +304,7 @@ spooler and must not set `role` to `"writer"`.
 | `contexts` | no | none | `{ path, project, bucket }` tables for folders that are not git repos but always mean one project. The longest matching path wins. `path` must be an existing directory and unique. `project` is one name and may use `{name}`, the first folder under `path`. `bucket` is required. A context inside a git repo wins over that repo, so a notes folder in a vault that is itself a repo still maps to its own project. |
 
 `sync` reads Claude Code and Pi transcripts that changed since the last run
-(not in `--dry-run`) and credits each session-day to the projects it edited,
+(`--dry-run` only lists them) and credits each session-day to the projects it edited,
 else its cwd's repo or context, else `fallback_project`. A project-day's
 `source` is `session`, `commit`, or `file`, in that priority; a session day
 still records its commit hashes.
