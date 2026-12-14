@@ -63,15 +63,8 @@ func Ingest(db Store, r *Resolver, cfg config.Sessions, loc *time.Location, logg
 		loc = time.Local
 	}
 	var res IngestResult
-	for _, src := range []struct {
-		dir   string
-		parse parser
-		skip  string
-	}{
-		{cfg.ClaudeDir, ParseClaude, "subagents"},
-		{cfg.PiDir, ParsePi, ""},
-	} {
-		paths, err := transcripts(src.dir, src.skip, logger)
+	for _, src := range sources(cfg) {
+		paths, err := transcripts(src, logger)
 		if err != nil {
 			return res, err
 		}
@@ -84,9 +77,28 @@ func Ingest(db Store, r *Resolver, cfg config.Sessions, loc *time.Location, logg
 	return res, nil
 }
 
-// transcripts lists *.jsonl files under dir, skipping any directory named
-// skip. A missing dir yields none and is logged; an unset dir is silent.
-func transcripts(dir, skip string, logger *log.Logger) ([]string, error) {
+// source is one tool's transcript directory. quiet marks a default dir the
+// user never configured, whose absence is expected and not logged.
+type source struct {
+	dir   string
+	parse parser
+	skip  string
+	quiet bool
+}
+
+// sources lists the Claude Code and Pi transcript dirs in cfg.
+func sources(cfg config.Sessions) []source {
+	return []source{
+		{dir: cfg.ClaudeDir, parse: ParseClaude, skip: "subagents", quiet: cfg.ClaudeDirDefault},
+		{dir: cfg.PiDir, parse: ParsePi, quiet: cfg.PiDirDefault},
+	}
+}
+
+// transcripts lists *.jsonl files under src.dir, skipping any directory
+// named src.skip. A missing dir yields none and is logged unless src.quiet;
+// an empty dir is silent.
+func transcripts(src source, logger *log.Logger) ([]string, error) {
+	dir, skip := src.dir, src.skip
 	if strings.TrimSpace(dir) == "" {
 		return nil, nil
 	}
@@ -94,7 +106,9 @@ func transcripts(dir, skip string, logger *log.Logger) ([]string, error) {
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) && path == dir {
-				logf(logger, "sessions: skip %s: not found", dir)
+				if !src.quiet {
+					logf(logger, "sessions: skip %s: not found", dir)
+				}
 				return fs.SkipAll
 			}
 			return err

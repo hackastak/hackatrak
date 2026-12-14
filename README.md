@@ -168,8 +168,10 @@ the summarizer line, which then replaces the manual bullet.
 `--dry-run` prints detected commits, file touches, and session-days, and
 writes nothing: no store rows, no cursor advance, no note, no spool. A session
 day prints as `<project> session <tool> <day> <rule>`, where the rule that
-matched is `edit`, `repo`, `context`, or `fallback`. A `claude_dir` or
-`pi_dir` that does not exist is skipped and logged to stderr.
+matched is `edit`, `repo`, `context`, or `fallback`. Several sessions with the
+same day, project, tool, and rule print as one line. A configured `claude_dir`
+or `pi_dir` that does not exist is skipped and logged to stderr; a missing
+default dir is skipped quietly.
 
 `--date YYYY-MM-DD` is a local calendar day. Omit it, or pass today, and
 `sync` behaves as a normal run. A past day requires `--dry-run`. That preview
@@ -296,7 +298,7 @@ spooler and must not set `role` to `"writer"`.
 | `git.ignore_subjects` | no | none | Commits whose subject starts with one of these (case-insensitive) are left out of the note line, such as `["vault backup"]` for an auto-backup repo. They are still recorded, so the day still counts as worked. |
 | `note_links` | no | none | Table of project folder name → vault note name. A mapped project's bullets link `[[note\|folder]]`. An unmapped project links `[[folder]]`. A note name may be a vault path but must not contain `\|`, `#`, `^`, `[[`, `]]`, or a newline. |
 | `sessions.enabled` | no | `true` | Read AI-session transcripts as a work source. |
-| `sessions.claude_dir` | no | `~/.claude/projects` | Claude Code transcripts. A missing directory is skipped, not an error. Must be absolute or start with `~/`. |
+| `sessions.claude_dir` | no | `~/.claude/projects` | Claude Code transcripts. A missing directory is skipped, not an error, and logged to stderr only when set here. Must be absolute or start with `~/`. |
 | `sessions.pi_dir` | no | `~/.pi/agent/sessions` | Pi transcripts. Same rules as `claude_dir`. |
 | `sessions.fallback_project` | no | `ideas` | Slug for session work that matches no repo or context. Its bullets are written `- IDEA: …` with no wikilink. One slug of letters, digits, `.`, `_`, `-`. |
 | `sessions.fallback_bucket` | no | empty | Heading for fallback bullets. Empty uses the bucket of the root containing the session's cwd, else the first root's bucket. |

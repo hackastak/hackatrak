@@ -22,23 +22,18 @@ type PreviewDay struct {
 // Preview lists the session-days in [from, to) that Ingest would credit,
 // without opening the store or touching any cursor. A transcript last
 // modified before from cannot hold activity in the range and is not read.
-// A missing dir is logged, an unreadable transcript is logged and skipped.
-// Order is day, project, then tool.
+// A missing configured dir is logged, an unreadable transcript is logged and
+// skipped. Several sessions that match the same day, project, tool, and rule
+// are one row. Order is day, project, tool, then rule.
 func Preview(r *Resolver, cfg config.Sessions, loc *time.Location, from, to time.Time, logger *log.Logger) ([]PreviewDay, error) {
 	if loc == nil {
 		loc = time.Local
 	}
 	first, last := from.In(loc).Format(dayLayout), to.In(loc).Format(dayLayout)
 	var out []PreviewDay
-	for _, src := range []struct {
-		dir   string
-		parse parser
-		skip  string
-	}{
-		{cfg.ClaudeDir, ParseClaude, "subagents"},
-		{cfg.PiDir, ParsePi, ""},
-	} {
-		paths, err := transcripts(src.dir, src.skip, logger)
+	seen := map[PreviewDay]bool{}
+	for _, src := range sources(cfg) {
+		paths, err := transcripts(src, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +51,11 @@ func Preview(r *Resolver, cfg config.Sessions, loc *time.Location, from, to time
 					continue
 				}
 				for _, a := range r.Resolve(day) {
-					out = append(out, PreviewDay{Tool: day.Tool, Day: day.Day, Slug: a.Slug, Bucket: a.Bucket, Rule: a.Rule})
+					row := PreviewDay{Tool: day.Tool, Day: day.Day, Slug: a.Slug, Bucket: a.Bucket, Rule: a.Rule}
+					if !seen[row] {
+						seen[row] = true
+						out = append(out, row)
+					}
 				}
 			}
 		}
@@ -69,7 +68,10 @@ func Preview(r *Resolver, cfg config.Sessions, loc *time.Location, from, to time
 		if a.Slug != b.Slug {
 			return a.Slug < b.Slug
 		}
-		return a.Tool < b.Tool
+		if a.Tool != b.Tool {
+			return a.Tool < b.Tool
+		}
+		return a.Rule < b.Rule
 	})
 	return out, nil
 }

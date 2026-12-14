@@ -203,6 +203,36 @@ func TestIngestLogsAMissingDir(t *testing.T) {
 	}
 }
 
+func TestIngestMissingDefaultDirIsSilent(t *testing.T) {
+	f := newIngestFixture(t)
+	f.cfg.Sessions.PiDir = filepath.Join(f.home, "no-pi")
+	f.cfg.Sessions.PiDirDefault = true
+	f.ingest(t)
+	if got := f.logs.String(); got != "" {
+		t.Errorf("log = %q, want nothing: a default dir that does not exist is not worth a line", got)
+	}
+}
+
+func TestPreviewCollapsesRepeatSessions(t *testing.T) {
+	f := newIngestFixture(t)
+	at := "2026-12-08T10:00:00Z"
+	mod := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	for _, id := range []string{"c-1", "c-2", "c-3"} {
+		writeTranscript(t, filepath.Join(f.claudeDir, "-a", id+".jsonl"), mod,
+			strings.ReplaceAll(claudeUser(at, f.repoA, "work "+id), "c-1", id),
+			strings.ReplaceAll(claudeEdit(at, f.repoA, filepath.Join(f.repoA, "x.go")), "c-1", id))
+	}
+	from := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	got, err := Preview(f.resolver(f.cfg), f.cfg.Sessions, time.UTC, from, from.AddDate(0, 0, 1), log.New(f.logs, "", 0))
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+	want := []PreviewDay{{Tool: ToolClaude, Day: "2026-12-08", Slug: "repo-a", Bucket: "Hackastak", Rule: RuleEdit}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Preview() =\n  %+v\nwant one row\n  %+v", got, want)
+	}
+}
+
 func TestPreviewListsSessionDaysWithTheRule(t *testing.T) {
 	f := newIngestFixture(t)
 	at := "2026-12-08T10:00:00Z"

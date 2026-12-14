@@ -400,8 +400,11 @@ func TestSyncWriterIdleDoesNotCreateNote(t *testing.T) {
 // writeWriterConfig writes a writer config with one root in the Hackastak bucket.
 func writeWriterConfig(t *testing.T, home, vaultPath, root string) {
 	t.Helper()
-	body := "vault_path = " + quote(vaultPath) + "\nrole = \"writer\"\naccount = \"hackastak\"\nticket_regex = 'PROJ-\\d+'\n\n[[roots]]\npath = " + quote(root) + "\nbucket = \"Hackastak\"\n\n[git]\nauthor_emails = [\"me@example.com\"]\n"
-	writeConfigBody(t, home, body)
+	writeConfigBody(t, home, writerConfigBody(vaultPath, root))
+}
+
+func writerConfigBody(vaultPath, root string) string {
+	return "vault_path = " + quote(vaultPath) + "\nrole = \"writer\"\naccount = \"hackastak\"\nticket_regex = 'PROJ-\\d+'\n\n[[roots]]\npath = " + quote(root) + "\nbucket = \"Hackastak\"\n\n[git]\nauthor_emails = [\"me@example.com\"]\n"
 }
 
 func copyWeeklyTemplate(t *testing.T, vaultPath string) {
