@@ -33,6 +33,9 @@ bucket = "Hackastak"
 	if want := filepath.Join(home, ".pi", "agent", "sessions"); s.PiDir != want {
 		t.Errorf("PiDir = %q, want %q", s.PiDir, want)
 	}
+	if !s.ClaudeDirDefault || !s.PiDirDefault {
+		t.Errorf("ClaudeDirDefault = %v, PiDirDefault = %v, want both true when unset", s.ClaudeDirDefault, s.PiDirDefault)
+	}
 	if s.FallbackProject != DefaultFallbackProject || DefaultFallbackProject != "ideas" {
 		t.Errorf("FallbackProject = %q, want ideas", s.FallbackProject)
 	}
@@ -92,6 +95,9 @@ bucket = "Personal"
 	}
 	if s.PiDir != "/opt/pi/sessions" {
 		t.Errorf("PiDir = %q", s.PiDir)
+	}
+	if s.ClaudeDirDefault || s.PiDirDefault {
+		t.Errorf("ClaudeDirDefault = %v, PiDirDefault = %v, want both false when set", s.ClaudeDirDefault, s.PiDirDefault)
 	}
 	if s.FallbackProject != "brainstorm" || s.FallbackBucket != "Personal" {
 		t.Errorf("fallback = %q / %q, want brainstorm / Personal", s.FallbackProject, s.FallbackBucket)

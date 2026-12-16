@@ -23,15 +23,20 @@ const (
 //
 // Enabled is a pointer so an absent key means enabled; use IsEnabled.
 // ClaudeDir and PiDir need not exist: a missing directory is skipped.
+// ClaudeDirDefault and PiDirDefault report that the key was unset and the
+// default path filled in, so a missing default dir is skipped quietly while
+// a missing configured one is logged.
 // FallbackBucket empty means "the bucket of the root containing the
 // session's cwd, else the first root's bucket", decided at sync time.
 type Sessions struct {
-	Enabled         *bool    `toml:"enabled"`
-	ClaudeDir       string   `toml:"claude_dir"`
-	PiDir           string   `toml:"pi_dir"`
-	FallbackProject string   `toml:"fallback_project"`
-	FallbackBucket  string   `toml:"fallback_bucket"`
-	IgnoreGlobs     []string `toml:"ignore_globs"`
+	Enabled          *bool    `toml:"enabled"`
+	ClaudeDir        string   `toml:"claude_dir"`
+	PiDir            string   `toml:"pi_dir"`
+	ClaudeDirDefault bool     `toml:"-"`
+	PiDirDefault     bool     `toml:"-"`
+	FallbackProject  string   `toml:"fallback_project"`
+	FallbackBucket   string   `toml:"fallback_bucket"`
+	IgnoreGlobs      []string `toml:"ignore_globs"`
 }
 
 // IsEnabled reports whether session sources are read. Absent means true.
@@ -51,8 +56,10 @@ type Context struct {
 // value; s is not modified.
 func prepareSessions(s Sessions) (Sessions, error) {
 	out := Sessions{
-		FallbackProject: strings.TrimSpace(s.FallbackProject),
-		FallbackBucket:  strings.TrimSpace(s.FallbackBucket),
+		FallbackProject:  strings.TrimSpace(s.FallbackProject),
+		FallbackBucket:   strings.TrimSpace(s.FallbackBucket),
+		ClaudeDirDefault: strings.TrimSpace(s.ClaudeDir) == "",
+		PiDirDefault:     strings.TrimSpace(s.PiDir) == "",
 	}
 	if s.Enabled != nil {
 		enabled := *s.Enabled

@@ -179,3 +179,58 @@ func TestSyncSessionSecretNeverReachesNote(t *testing.T) {
 		t.Errorf("today --json = %s, want source session", out)
 	}
 }
+
+func TestSyncDryRunListsSessionDaysWithTheRule(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	f.writeSession(t, "Plan the session tracker")
+
+	out, err := execute(t, "sync", "--dry-run")
+	if err != nil {
+		t.Fatalf("sync --dry-run: %v\n%s", err, out)
+	}
+	want := "demo session claude " + time.Now().Format("2006-01-02") + " edit\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("output = %q, want the line %q", out, want)
+	}
+	if strings.Contains(out, "Plan the session tracker") {
+		t.Errorf("dry-run printed a prompt: %q", out)
+	}
+}
+
+func TestSyncDryRunLogsAMissingSessionDir(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	missing := filepath.Join(f.home, "elsewhere", "claude")
+	writeConfigBody(t, f.home, writerConfigBody(f.vault, filepath.Join(f.home, "Developer"))+
+		"\n[sessions]\nclaude_dir = "+quote(missing)+"\n")
+	out, err := execute(t, "sync", "--dry-run")
+	if err != nil {
+		t.Fatalf("sync --dry-run: %v\n%s", err, out)
+	}
+	if want := "sessions: skip " + missing + ": not found\n"; !strings.Contains(out, want) {
+		t.Errorf("output = %q, want the line %q", out, want)
+	}
+	if strings.Contains(out, ".pi") {
+		t.Errorf("output = %q, want the unset, missing pi_dir to stay silent", out)
+	}
+}
+
+func TestSyncDryRunListsRepeatSessionsOnce(t *testing.T) {
+	f := newSessionSyncFixture(t)
+	f.writeSession(t, "Plan the session tracker")
+	data, err := os.ReadFile(f.transcript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := filepath.Join(filepath.Dir(f.transcript), "c-2.jsonl")
+	if err := os.WriteFile(second, []byte(strings.ReplaceAll(string(data), "c-1", "c-2")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := execute(t, "sync", "--dry-run")
+	if err != nil {
+		t.Fatalf("sync --dry-run: %v\n%s", err, out)
+	}
+	line := "demo session claude " + time.Now().Format("2006-01-02") + " edit\n"
+	if got := strings.Count(out, line); got != 1 {
+		t.Errorf("output = %q, want %q exactly once, got %d", out, line, got)
+	}
+}
