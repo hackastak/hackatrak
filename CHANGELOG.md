@@ -73,6 +73,8 @@ release (`v0.1.0`). Until then it all lives under _Unreleased_.
 - `sync` no longer aborts the whole run when a file touch is stored on a
   scan root that is not itself a project. That path is skipped and logged.
   Repo bullets still land.
+- A spooler `sync` keeps every worked day of the week in its spool. It used
+  to write only today's days, so an earlier day was dropped from the spool.
 
 ### Project infrastructure
 

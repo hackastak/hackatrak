@@ -10,6 +10,7 @@ import (
 
 	"github.com/hackastak/hackatrak/internal/config"
 	"github.com/hackastak/hackatrak/internal/spool"
+	"github.com/hackastak/hackatrak/internal/store"
 	"github.com/hackastak/hackatrak/internal/vault"
 )
 
@@ -270,5 +271,58 @@ func TestSpoolBulletsUseConfiguredHandoffBucket(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Slug != "kept" || got[0].Bucket != "Day Job" {
 		t.Fatalf("spoolBullets() = %#v, want only the Day Job day", got)
+	}
+}
+
+func TestWriteSpoolKeepsEarlierDaysOfTheWeek(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "Developer")
+	repo := filepath.Join(root, "example-service")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCmd(t, repo, "init", "-b", "main")
+	repo = resolved(t, repo)
+	db, err := store.Open(filepath.Join(t.TempDir(), "hackatrak.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	// 2026-11-09 is the Monday of 2026-W46; the sync runs that Wednesday.
+	monday := time.Date(2026, time.November, 9, 10, 0, 0, 0, time.Local)
+	wednesday := monday.AddDate(0, 0, 2)
+	for _, event := range []store.Event{
+		{Kind: store.KindCommit, Hash: "aaa", RepoPath: repo, OccurredAt: monday, Branch: "main", Subject: "monday work"},
+		{Kind: store.KindCommit, Hash: "bbb", RepoPath: repo, OccurredAt: wednesday, Branch: "main", Subject: "wednesday work"},
+	} {
+		if _, err := db.InsertEvent(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spoolDir := t.TempDir()
+	cfg := config.Config{
+		Role:     config.RoleSpooler,
+		Account:  "work",
+		SpoolDir: spoolDir,
+		Roots:    []config.Root{{Path: root, Bucket: "Work"}},
+	}
+
+	if err := writeSpool(cfg, db, wednesday.Add(time.Hour), nil); err != nil {
+		t.Fatalf("writeSpool() error = %v", err)
+	}
+	path, err := spool.Path(spoolDir, "work", wednesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := spool.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dates []string
+	for _, day := range file.Days {
+		dates = append(dates, day.Date)
+	}
+	if got := strings.Join(dates, ","); got != "2026-11-09,2026-11-11" {
+		t.Fatalf("spool days = %s, want Monday and Wednesday", got)
 	}
 }
