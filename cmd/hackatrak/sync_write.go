@@ -124,7 +124,15 @@ func bulletsFor(cfg config.Config, db *store.DB, now time.Time, logger *log.Logg
 			return nil, fmt.Errorf("sync: %w", err)
 		}
 		for _, row := range rows {
-			if row.Day != now.Format("2006-01-02") || !row.Worked {
+			if !row.Worked {
+				continue
+			}
+			// keep decides the days, so a spooler gets the whole week.
+			day, err := bulletTime(row.Day, now)
+			if err != nil {
+				return nil, err
+			}
+			if keep != nil && !keep(day) {
 				continue
 			}
 			summary, err := summarizer.Summarize(summaryDay(row, g.Events, now.Location()))
